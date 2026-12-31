@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#faf8f2">
+<title>Bordocampo · NBL Australia</title>
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+:root{--ink:#0b152c;--paper:#faf8f2;--line:#d1ccc1;--dim:#444e62;--accent:#d63807;--green:#00593f;--mint:#e2f6eb}
+body{margin:0;color:var(--ink);background:var(--paper);font:450 16px/1.35 Inter,Arial,sans-serif}
+main,header,footer{max-width:1150px;margin:auto;padding-inline:clamp(12px,3.85vw,32px)}
+header,.brand,.day,.teams,.pick,summary,#stamp,.eyebrow{display:flex;align-items:center}
+header{justify-content:space-between;padding-block:13px 15px}
+.brand{font-size:clamp(20px,6.65vw,30px);letter-spacing:-.035em;font-weight:900;gap:7px;line-height:1}
+.brand svg{transform:rotate(-25deg);width:1.28em;height:1.28em}
+.tag,th,.eyebrow{font-weight:820;letter-spacing:.08em;text-transform:uppercase}
+.tag{border:1.2px solid #c6c1b6;border-radius:20px;padding:5px .85em;font-size:clamp(9px,2.78vw,12px);white-space:nowrap}
+h1,h2,h3,p{margin:0}
+.intro{border-top:3px solid;padding-top:16px}
+h1{font-size:clamp(33px,10vw,54px);line-height:1.1;font-weight:880;letter-spacing:-.05em;margin-bottom:4px}
+.intro p,footer,.muted{color:var(--dim)}
+.intro p{font-size:14.5px;line-height:21px;font-weight:510;letter-spacing:-.015em}
+#stamp{gap:5px}
+#stamp:empty{display:none}
+#lock{padding:42px 0;font-size:18px}
+.day{gap:13px;margin:15px 0;font-size:clamp(18px,5.65vw,25px);line-height:1.2;font-weight:815;letter-spacing:-.04em}
+.grid+.day{margin-top:22px}
+.day:after{content:"";flex:1;height:1px;background:#c7c2b9;transform:translateY(2px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,312px),1fr));gap:17px}
+button{color:inherit;font:inherit;cursor:pointer;background:none;border:0;padding:0}
+button:focus-visible,summary:focus-visible{outline:3px solid #137dc4;outline-offset:3px}
+.card{background:white;text-align:left;overflow:hidden;border-radius:14px;box-shadow:0 2px 3px #201d151a,0 8px 14px #201d1512;display:flex;flex-direction:column;max-width:520px;width:100%}
+.card>*{width:100%}
+.art{display:block;position:relative;overflow:hidden;aspect-ratio:2.63;background:var(--ink)}
+.art:before,.head:before{content:"";position:absolute;inset:0;background-image:url(court.webp);background-size:201% auto;background-position:0 8%}
+.i1:before{background-position:100% 7%}.i2:before{background-position:0 92%}.i3:before{background-position:100% 91%}
+.time{position:absolute;top:10px;left:10px;padding:4px 9px;border-radius:8px;background:#0a142afb;color:white;font-size:17.5px;line-height:1.22;font-weight:785;font-variant-numeric:tabular-nums}
+.time small{font-size:12px;margin-left:10px;font-weight:600}
+.teams{gap:8px;font-size:clamp(18px,5.5vw,22px);font-weight:805;line-height:1.25;letter-spacing:-.04em;padding:12.5px 15px;flex:1}
+.names{flex:1}.names span,#match span{display:block}
+.arrow{border-radius:100%;background:#f4f3ec;display:grid;place-items:center;min-width:32px;height:32px}
+.arrow:before,summary:after{content:"";width:10px;height:10px;transform:translateX(-1px) rotate(45deg);border:solid var(--ink);border-width:3px 3px 0 0;border-radius:1px}
+@media(hover:hover){.card:hover .arrow{background:#ffbc83}}
+.pick{gap:7px;min-height:45px;padding:7px 14px;background:var(--mint);color:var(--green);font-size:16.25px;font-weight:790;line-height:1.22;letter-spacing:-.03em}
+.pick b{margin-left:auto;font-size:22.5px;font-weight:830;letter-spacing:-.045em}
+.star{flex:none;color:var(--green);width:16px;height:16px}
+.miss{--green:#842b1c;--mint:#fbe8e2}
+.hit,.miss{color:var(--green);background:var(--mint)}
+.lead{background:transparent;color:var(--ink)}
+.lead.wait{--mint:#eef0f3;--green:#454e62}
+.recap{padding:10px 14px;font-size:14px;font-weight:650;letter-spacing:-.02em}
+.recent{border-top:3px solid;margin-top:28px;padding-top:20px}
+.recent>h2:first-child{font-size:26px;letter-spacing:-.05em;font-weight:850}
+.wait{background:#f0f1f1;color:var(--dim);font-weight:560;font-size:14px}
+footer{padding-block:26px 48px;font-size:13px}
+html:has(dialog[open]){overflow:hidden}
+dialog{color:inherit;background:#0b1728;width:min(560px,100%);max-width:100%;border:0;border-radius:20px;padding:0;max-height:91vh;max-height:91dvh;overscroll-behavior:contain}
+dialog::backdrop{background:#091322a8}
+.sheet{position:relative;isolation:isolate}
+.head{position:relative;isolation:isolate;padding:18px 50px 21px 19px;color:white}
+.head:before{left:47%;z-index:-1;background-size:max(245%,420px) auto;mask-image:linear-gradient(90deg,transparent,#000 39%)}
+.head h2{line-height:1.16;font-size:clamp(18px,5.7vw,25px);font-weight:820;letter-spacing:-.042em;text-shadow:0 1px 5px #071128}
+.head p{margin-top:6px;line-height:1.34;font-size:14px;letter-spacing:-.015em;white-space:pre-line;text-shadow:0 1px 4px #071128}
+.close{position:absolute;z-index:2;top:10px;right:10px;width:38px;height:38px;border-radius:50%;background:#111b2fe8;color:white;display:grid;place-items:center}
+#detail{position:relative;margin-top:-12px;border-radius:12px 12px 0 0;padding:18px 11px max(26px,env(safe-area-inset-bottom));background:#fffefa;min-height:220px}
+#detail h3{margin:0 8px 2px;font-weight:840;font-size:clamp(22px,6.83vw,28px);line-height:1.2;letter-spacing:-.048em}
+#detail>p{margin:0 8px 12px;letter-spacing:-.025em}
+table{width:calc(100% - 16px);border-collapse:collapse;table-layout:fixed;margin:0 8px 19px}
+th{text-align:left;color:var(--dim);font-size:11.5px;padding:1px 0 10px}
+th:last-child,td:last-child{width:68px;text-align:right}
+td,th{border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+td{padding:10px 0 12px;vertical-align:middle}
+td strong{display:block;font-weight:815;font-size:clamp(17px,5.1vw,21px);line-height:1.24;letter-spacing:-.038em}
+td:last-child b{display:block;font-size:26px;line-height:1.2;letter-spacing:-.045em;color:var(--green);font-weight:830}
+td small{display:block;font-size:13.25px;color:var(--dim);letter-spacing:-.02em;margin-top:3px;white-space:pre-line}
+.eyebrow{font-size:12.5px;color:var(--accent);letter-spacing:.055em;margin-bottom:3px;gap:8px}
+.result{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;width:fit-content;padding:4px 8px;border-radius:6px;margin-block:5px;font-size:13px;font-weight:540;white-space:pre-line}
+.lead .result{background:#ffffffb8}
+.result b,.forecast b{font-weight:820}
+.forecast{display:grid;grid-template-columns:1fr auto;align-items:center;padding:14px;gap:5px 10px;border-radius:12px;margin:12px 0}
+.forecast .eyebrow,.forecast small{grid-column:1/-1;color:inherit}
+.forecast strong{letter-spacing:-.025em;font-size:17px}
+#detail .note{font-size:13px;margin:14px 0}
+.compact{font-size:clamp(16px,4.73vw,20px)}
+.lead td{position:relative;isolation:isolate;padding-block:17px 18px}
+.lead td:before{content:"";position:absolute;inset:10px -1px 10px -9px;background:var(--mint);border-radius:10px 0 0 10px;z-index:-1}
+.lead td:last-child:before{inset:10px -9px 10px 0;border-radius:0 10px 10px 0}
+.lead td:first-child{padding-left:4px}
+.lead td:last-child{padding-right:3px}
+details{border:1px solid var(--line);border-radius:11px;margin-top:9px}
+summary{padding:8px 13px;gap:15px;list-style:none;cursor:pointer;font-size:17px;letter-spacing:-.024em;font-weight:790}
+summary::-webkit-details-marker{display:none}
+summary:after{transform:translateY(-2px) rotate(135deg);margin-left:auto;flex:none}
+summary:has(small):after{margin-left:0}
+details[open] summary:after{transform:translateY(2px) rotate(-45deg)}
+summary small{font-size:13px;letter-spacing:-.02em;color:var(--dim);margin-left:auto;font-weight:480}
+.price{border-top:1px solid var(--line);margin:0 12px;padding:12px 0;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
+.price small{display:block;font-size:12px;margin-bottom:3px}
+.price p{margin-top:4px}
+details.analysis,details.more{margin-top:30px}
+details.more+details.analysis{margin-top:9px}
+#detail .status{margin-top:16px}
+.sheet:focus{outline:none}
+#weekly{margin:17px 0 22px;background:white;border-radius:15px;overflow:hidden;box-shadow:0 2px 3px #201d1514,0 6px 15px #201d1509}
+#weekly:empty{display:none}
+.weekly-top,.ticket-head{background:var(--ink);color:white;padding:13px 15px}
+.weekly-heading,.ticket-head,.slip{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.weekly-heading h2{font-size:clamp(15px,4.2vw,20px);letter-spacing:-.03em;font-weight:780}
+.weekly-heading>span{font-size:12px;color:#ffbe8d;font-weight:680;white-space:nowrap}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0 1px;text-align:center}
+.metrics div+div{border-left:1px solid #ffffff36}
+.metrics b{display:block;font-size:clamp(24px,7vw,32px);letter-spacing:-.04em;line-height:1.04}
+.metrics div:first-child b{color:#8ce5b7}
+.metrics div:nth-child(2) b{color:#ffac91}
+.metrics span{font-size:13px;font-weight:580;color:#f5f5f5}
+#weekly details{margin:0;border:0}
+#weekly summary{font-size:15px;padding:12px 16px}
+#weekly .fine{font-size:12px;padding:9px 14px 13px;color:var(--dim);line-height:1.35}
+.records{width:calc(100% - 28px);margin:0 14px;font-variant-numeric:tabular-nums}
+.records th,.records td{font-size:13px;padding:6px 0;border-color:#e5e4de;text-align:center;letter-spacing:-.025em;font-weight:540}
+.records th{text-transform:none;text-align:left;font-weight:700;color:var(--ink)}
+.records th:first-child{width:34%}
+.records thead th{padding-top:0;font-size:11px;color:var(--dim)}
+.records thead th:not(:first-child,:last-child){text-align:center}
+.records th small{display:block;color:var(--dim);font-size:11px;font-weight:500}
+.records th:last-child,.records td:last-child{width:18%;text-align:right;font-weight:800}
+.records tfoot>* >*{border-bottom:0;border-top:2px solid var(--ink);font-weight:770;padding-top:8px}
+.records tfoot th{color:var(--green)}
+.slip{padding:11px 14px;letter-spacing:-.02em}
+.slip .eyebrow{font-size:11px}
+.leg{display:block;font-size:14px;font-weight:700}
+.leg+.leg{margin-top:3px}
+.slip-price{text-align:right;font-size:12px;color:var(--dim)}
+.slip-price b{font-size:21px;color:var(--ink);letter-spacing:-.04em;display:block}
+.ticket{overflow:hidden;border:1px solid #dedbd3;border-radius:13px;background:white;margin:14px 0 20px}
+.ticket-head{padding-block:11px}
+.ticket-head span{font-size:16px;font-weight:770;letter-spacing:-.02em}
+.ticket-head small{display:block;font-size:12px;color:#dce1ed;margin-top:2px}
+.ticket-head b{font-size:28px;letter-spacing:-.045em;color:#ffba81}
+.estimate,.slip-rate{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff2e5;color:#86300b;padding:10px 14px;font-size:14px}
+.slip-rate{font-size:13px;font-weight:650;padding-block:6px;margin-top:auto}
+.slip-rate b{font-size:17px;letter-spacing:-.03em}
+.ticket .estimate strong{font-size:27px;font-variant-numeric:tabular-nums}
+.estimate small,.sample small{display:block;color:var(--dim);font-size:12.5px;margin-top:2px}
+.rationale{margin:14px 14px 0;font-size:11px}
+.sample{border-top:1px solid #dedbd3;padding:11px 14px;font-size:14px}
+.ticket ol{margin:0;padding:0 13px;list-style:none;counter-reset:legs}
+.ticket li{position:relative;padding:13px 0 13px 34px}
+.ticket li+li{border-top:1px solid #dedbd3}
+.ticket li:before{counter-increment:legs;content:counter(legs);position:absolute;left:0;top:13px;display:grid;place-items:center;border-radius:50%;width:24px;height:24px;color:#9e3103;background:#ffead8;font-size:13px;font-weight:830}
+.ticket strong{display:block;font-size:18px;line-height:1.22;letter-spacing:-.035em;font-weight:790}
+.ticket p{color:var(--dim);font-size:13.5px;letter-spacing:-.015em;margin-top:5px;white-space:pre-line}
+.ticket-foot{padding:9px 14px;font-size:13px;font-weight:700}
+.ticket-foot:not(.hit,.miss,.wait){background:#f4f3ec}
+#detail h4{margin:0 8px 13px;font-size:18px;font-weight:810;letter-spacing:-.035em}
+@media(min-width:740px){
+  #weekly{display:grid;grid-template-columns:1fr 1.3fr;align-items:stretch}
+  .weekly-top{display:flex;flex-direction:column;justify-content:center;padding:20px}
+  .metrics{margin-top:25px}
+}
+@media(max-width:355px){
+  .records td,.records th{font-size:12px}
+  .records thead th{font-size:10px}
+  .weekly-heading>span{font-size:11px}
+}
+@media(max-width:600px){dialog{margin:auto 0 0;border-radius:20px 20px 0 0}}
+@media(max-width:360px){.pick{font-size:14px}td small{font-size:12px}}
+</style>
+<script src="board.js" defer></script>
+</head>
+<body>
+<header><div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#ff5c00"/><path d="M0 16h32M16 0v32M5 4q15 12 0 24M27 4Q12 16 27 28" fill="none" stroke="#131f2d" stroke-width="1.5"/></svg>Bordocampo</div><span class="tag">NBL Australia</span></header>
+<main>
+<section class="intro"><h1 id="week">Le partite</h1><p id="count"></p><p id="stamp"></p></section>
+<section id="weekly" aria-label="Bilancio della settimana"></section>
+<p id="lock" role="status">Caricamento delle partite…</p>
+<div id="list"></div>
+</main>
+<footer>Simulazione senza denaro. Le quote sono rilevazioni prepartita e possono cambiare. Arbifold ha almeno 5 minuti di ritardo.</footer>
+<template id="clock"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="9" r="7.5"/><path d="M9 4v5l4 2"/></svg></template>
+<template id="star"><svg class="star" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M10 0 13 7 20 7.5 14.5 12.5 16 19.5 10 16 4 19.5 5.5 12.5 0 7.5 7 7Z"/></svg></template>
+<dialog aria-labelledby="match"><div class="sheet" tabindex="-1" autofocus>
+<button class="close" aria-label="Chiudi"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20"><path d="M4 4l12 12M16 4 4 16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+<div class="head"><h2 id="match"></h2><p id="when"></p></div><div id="detail"></div>
+</div></dialog>
+</body></html>
