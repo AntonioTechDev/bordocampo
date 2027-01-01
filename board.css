@@ -284,8 +284,6 @@ summary::-webkit-details-marker{display:none}
   .nba-stats .nba-player summary{gap:4px}
   .nba-stats th,.nba-stats td{padding-inline:1px}
 }
-#leagues{background:#fffcf5b5;border-color:#ffc596;margin-bottom:14px}
-#leagues [aria-pressed=true]{background:var(--ink);color:#fff}
 #tabs:has(button:nth-child(3)){max-width:370px}
 #tabs:has(button:nth-child(3)) button{font-size:clamp(13px,3.8vw,15px)}
 .nba-test{margin-top:14px}
@@ -293,3 +291,109 @@ summary::-webkit-details-marker{display:none}
 .nba-test p,.nba-test small{font-size:15px;line-height:1.4;margin-top:6px}
 .nba-test summary{min-height:44px;font-weight:750;color:var(--accent)}
 .nba-test .line strong{color:var(--accent);font-size:20px}
+/* Dettagli calcio */
+.football-detail{font-variant-numeric:tabular-nums;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.football-detail .panel{padding:14px}
+.football-detail h3{font-size:21px}
+.football-detail p,.football-detail small{font-size:14px;line-height:1.4;margin-top:6px}
+.football-detail .notice{margin:0}
+.football-detail details{margin-top:10px;border-top:1px solid var(--line)}
+.football-detail summary,.football-detail .ft-result,.ft-expected div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.football-detail summary{min-height:46px;color:var(--accent);font-weight:750}
+.football-detail summary::after{content:"+";font-size:21px;margin-left:auto}
+.football-detail details[open]>summary::after{content:"−"}
+.football-detail .ft-result,.ft-expected{background:var(--paper);padding:12px;border-radius:12px}
+.football-detail .ft-result{flex-wrap:wrap;font-size:15px}
+.ft-expected{margin:16px 0 12px}
+.ft-expected h4{font-size:16px;margin-bottom:6px}
+.ft-expected div{font-size:15px;padding-block:2px}
+.ft-prob{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:5px 10px;margin-top:15px;font-weight:660}
+.ft-prob b{grid-row:span 2;display:grid;place-items:center;background:var(--paper);border-radius:9px;height:32px}
+.ft-prob strong{font-size:20px;line-height:1.15}
+.ft-track{grid-column:2/-1;height:6px;border-radius:6px;background:var(--line)}
+.ft-track div{border-radius:inherit;background:var(--ink);height:100%}
+.ft-high b,.ft-high .ft-track div{background:var(--orange)}
+.ft-high strong{color:var(--accent)}
+.ft-offer{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;padding-top:12px;margin-top:12px;border-top:1px solid var(--line)}
+.ft-offer small{margin:0 0 0 auto}
+.ft-offer strong{white-space:pre-line;flex-basis:100%;font-size:16px}
+.football-detail table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:14px;margin:6px 0}
+.football-detail th,.football-detail td{padding:8px 3px;text-align:right}
+.football-detail th:first-child{text-align:left;width:42%;font-weight:580;color:var(--muted)}
+.football-detail tbody tr{border-top:1px solid var(--line)}
+.football-detail td{font-weight:730}
+.football-detail .ft-player{margin-top:0}
+.ft-player summary{color:var(--ink);font-size:15px;font-weight:650}
+.ft-player summary b{font-size:13px;font-weight:730;white-space:nowrap;margin-left:auto}
+.ft-player>summary::after{margin-left:0;color:var(--accent)}
+.ft-player dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:12px;background:var(--paper);border-radius:12px;margin:0 0 12px;font-size:14px}
+.ft-player dd{margin:0;text-align:right;font-weight:750}
+/* Multisport */
+header,.bilancio header{margin:4px 0 15px;gap:9px}
+header h1,.bilancio h1{grid-area:1/2;font-size:clamp(20px,5.9vw,28px);letter-spacing:-.05em}
+.tag,.bilancio .tag{font-size:13px;padding:0 12px;gap:5px}
+#leagues{display:flex;justify-content:space-between;align-items:center;margin:-6px 0 10px}
+.back{display:flex;align-items:center;color:var(--ink);font-weight:730;font-size:15px;min-height:44px}
+.back svg{transform:rotate(180deg);margin-right:3px}
+#leagues .link{margin:0}
+.top main,.esiti main{display:grid;gap:14px}
+.top .recap,.campionati .recap{margin-top:0;text-align:center}
+.day-choice{background:#fffaf6c7;border-color:#ffc593}
+.day-choice button[aria-pressed=true]{color:white;background:var(--ink);box-shadow:0 3px 6px #4021001f}
+.daily-hero{position:relative;isolation:isolate;border-radius:26px;overflow:hidden;padding:22px 18px;background:linear-gradient(110deg,#141b27 20%,#222735 67%,#633321);color:white;box-shadow:0 9px 18px #3b1a021a}
+.daily-hero:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 97% 40%,#fe802a 0 7%,#ff7b232b 7.5% 13%,transparent 13.5% 21%,#ff8032b0 21.3% 21.6%,transparent 22% 30%,#ffa5696b 30.3% 30.5%,transparent 31%),linear-gradient(160deg,transparent 58%,#ffac7255 58.2% 58.4%,transparent 58.6%);mask-image:linear-gradient(to right,transparent 48%,black 87%)}
+.kicker,.thresholds,.hub-link,.crest{display:flex;align-items:center;gap:7px}
+.kicker{font-size:12px;letter-spacing:.13em;font-weight:840;color:#ff9b60}
+.kicker svg{fill:currentColor}
+.daily-hero h2{margin:13px 0 5px;font-size:clamp(27px,7.8vw,40px);line-height:1.04;letter-spacing:-.05em;max-width:83%}
+.daily-hero p{color:#f3e7df;font-size:15px;max-width:72%;line-height:1.35}
+.thresholds{margin-top:19px;flex-wrap:wrap}
+.thresholds b{border-radius:11px;padding:8px 11px;background:#ff8036;color:#171c28;font-size:15px}
+.thresholds b+b{color:white;background:#ffffff1a;box-shadow:0 0 0 1px #ffffff42 inset}
+.scan,.leagues-list,.shortlist{box-shadow:0 4px 12px #49200007}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0 13px}
+.totals div{text-align:center;padding:0 4px}
+.totals div+div{border-left:1px solid var(--line)}
+.totals b{font-size:29px;line-height:1.05;font-variant-numeric:tabular-nums}
+.totals small{font-size:13px;font-weight:670;margin-top:3px}
+.comp{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto 15px;gap:10px;align-items:center;text-align:left;min-height:62px;padding:10px 0}
+.comp+.comp,.scan .comp{border-top:1px solid var(--line)}
+.comp small{font-size:13px}
+.comp>svg{width:16px;color:#847c75}
+.crest{width:37px;height:37px;justify-content:center;border-radius:13px;background:#d9f3e7;color:#125b49}
+.crest svg{width:24px;height:24px}
+.crest.nba,.crest.nbl{background:var(--tint);color:var(--accent)}
+.crest.liga{background:#fff0c8;color:#84330a}
+.crest.epl{background:#f0e5ff;color:#50287b}
+.crest.ligue1{background:#deebff;color:#244886}
+.crest.bundesliga{background:#ffe5e2;color:#8f2f25}
+.hub-link{padding:10px 8px;min-height:45px;justify-content:center;width:100%;background:var(--tint);color:var(--accent);border-radius:15px;font-weight:780;margin-top:8px}
+.sport-title{margin:17px 3px 9px}
+.leagues-list{padding-block:3px}
+.campionati .recap{margin-top:15px}
+.shortlist{display:grid;gap:6px}
+.shortlist>strong{font-size:23px}
+.shortlist .line:first-child{color:var(--accent);font-size:14px}
+.shortlist .line:nth-child(5){border-top:1px dashed #cbb8a4;margin-top:5px;padding-top:12px}
+.esiti .overview p{margin:8px 0 12px}
+.soccer .switch [aria-pressed=true]{background:#174d42;color:white}
+.soccer .method{padding:10px 16px;margin-top:12px}
+.method summary{min-height:38px;display:flex;align-items:center;font-size:15px;font-weight:750;color:#145344}
+.method summary:after{content:"+";margin-left:auto;font-size:22px}
+.method[open] summary:after{content:"−"}
+.method p{font-size:15px;margin:6px 0 10px}
+.soccer-fixture{padding:14px;border-radius:17px;grid-template-columns:56px 1fr 16px}
+.soccer-fixture b{color:#145344;font-weight:800;font-variant-numeric:tabular-nums}
+.soccer-fixture small{margin-top:2px;font-size:13px}
+.soccer .date{font-size:16px;margin-top:20px}
+.soccer #tabs button[aria-pressed=true]{color:#145344;box-shadow:0 0 0 1.5px #145344 inset;background:#e1f3ea}
+@media(max-width:365px){
+  header,.bilancio header{grid-template-columns:36px 1fr auto;gap:6px}
+  .tag,.bilancio .tag{padding:0 9px;font-size:12px}
+  .logo{width:36px;height:36px}
+  .daily-hero{padding:17px 13px}
+  .thresholds b{font-size:13px}
+  .comp{gap:7px}
+  .heading h2{font-size:18px}
+  nav button{font-size:13px}
+}
