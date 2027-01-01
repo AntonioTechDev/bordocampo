@@ -30,6 +30,21 @@ function tone(status) {
 function rate(record) {
   return record.rate==null?'—':record.rate.toLocaleString('it-IT')+'%';
 }
+function euros(cents,signed=false) {
+  return (cents/100).toLocaleString('it-IT',{style:'currency',currency:'EUR',
+    signDisplay:signed?'exceptZero':'auto'});
+}
+function simulation(parent,sim,tickets) {
+  const box=add(parent,'div','','simulation');
+  const unit=euros(sim.unitCents);
+  add(box,'div','Simulazione · '+unit+' per schedina','sim-label');
+  const row=add(box,'div','','sim-row');
+  const settled=tickets.won+tickets.lost;
+  add(row,'span','Saldo netto · '+settled+(settled===1?' conclusa':' concluse'));
+  add(row,'b',euros(sim.netCents,true),sim.netCents>0?'gain':sim.netCents<0?'loss':'');
+  add(box,'div','Puntato '+euros(sim.stakedCents)+' · Incassato '+euros(sim.returnedCents));
+  if (sim.pendingCents) add(box,'div',euros(sim.pendingCents)+' in attesa, esclusi dal saldo.','sim-pending');
+}
 function weekly(summary) {
   const panel=$('#weekly');
   const expanded=panel.querySelector('details')?.open ?? true;
@@ -50,6 +65,7 @@ function weekly(summary) {
     add(panel,'p','Le giocate compariranno dopo la prima scelta prepartita.','fine');
     return;
   }
+  if (summary.simulation) simulation(top,summary.simulation,summary.tickets);
   const details=add(panel,'details');
   details.open=expanded;
   add(details,'summary','Per tipo di giocata');
@@ -103,7 +119,20 @@ function ticket(out,g,pick) {
     add(sample,'b','Storico della doppia · '+pick.joint.hits+' su '+pick.joint.n);
     add(sample,'small','Gare del giocatore in cui si sono verificate entrambe le condizioni. Il campione è piccolo.');
   }
-  if (g.score) {
+  if (g.simulation) {
+    const sim=g.simulation;
+    const foot=add(box,'div','','ticket-foot '+tone(pick.status));
+    const unit=euros(sim.unitCents);
+    if (sim.stakedCents) {
+      add(foot,'b','Schedina '+pick.status.toLowerCase()+' · Netto '+euros(sim.netCents,true));
+      add(foot,'div','Simulazione · '+unit+' puntati · '+euros(sim.returnedCents)+' incassati');
+    } else if (sim.pendingCents) {
+      add(foot,'b','Simulazione · '+unit+' in attesa');
+      if (pick.parts) add(foot,'div','Per vincere devono verificarsi entrambe.');
+    } else {
+      add(foot,'b','Schedina annullata · Nessun effetto sul saldo');
+    }
+  } else if (g.score) {
     add(box,'div','Schedina · '+pick.status,'ticket-foot '+tone(pick.status));
   } else if (pick.parts) {
     add(box,'div','Per vincere devono verificarsi entrambe.','ticket-foot');
@@ -305,6 +334,11 @@ function cards(list,games) {
       const rate=add(card,'span','','slip-rate');
       add(rate,'span',chosen.source);
       add(rate,'b',chosen.chance);
+    }
+    if (g.simulation?.stakedCents && chosen) {
+      const net=add(card,'span','','slip-rate '+tone(chosen.status));
+      add(net,'span','Netto simulato');
+      add(net,'b',euros(g.simulation.netCents,true));
     }
     if (g.score && top) add(card,'span',balance(g.picks),'recap');
     card.addEventListener('click',()=>openGame(g,'i'+(i%4)));
