@@ -32,7 +32,7 @@ header h1{grid-area:2/1/3/4}
 .logo,.tag{height:43px;border-radius:30px;box-shadow:0 4px 14px #6f340e1c}
 .logo{width:43px;background:var(--orange);color:var(--ink);font-size:23px}
 .logo svg{stroke-width:1.6}
-.tag{grid-column:3;background:var(--ink);color:white;padding:0 15px;font-size:15px;font-weight:750}
+.tag{grid-column:3;gap:7px;background:var(--ink);color:white;padding:0 15px;font-size:15px;font-weight:750}
 body:after{content:"";position:fixed;inset:auto 0 0;height:calc(95px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--paper) 27%);pointer-events:none}
 nav{display:flex;position:fixed;z-index:2;bottom:calc(11px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:calc(100% - 28px);max-width:520px;padding:4px;border-radius:44px;border:1px solid #ffffff24;background:#141a25f7;color:white;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 5px 22px #23190e33}
 nav button{flex:1;display:grid;justify-items:center;align-content:center;gap:2px;height:55px;border-radius:40px;font-size:14px;font-weight:680}
@@ -64,8 +64,7 @@ nav [aria-current]{background:var(--orange);color:var(--ink);font-weight:800}
 .fixture+.fixture{margin-top:10px}
 .fixture b{color:var(--accent)}
 .fixture strong{font-size:17px}
-.fixture small{margin-top:2px}
-.fixture svg{color:#766950}
+.fixture>svg{color:#766950}
 .thumb{height:50px;border-radius:50%;background:url(games.webp) 90% 16%/235% auto}
 .overview{padding-block:17px}
 .chip{display:table;margin:13px 0 6px;padding:6px 15px;border-radius:13px;font-size:35px;line-height:1.2;background:var(--tint)}
@@ -80,38 +79,46 @@ nav [aria-current]{background:var(--orange);color:var(--ink);font-weight:800}
 .switch button{flex:1;min-height:44px;border-radius:inherit;color:var(--ink);font-size:16px;font-weight:720;text-align:center;white-space:pre-wrap}
 .partite main .switch [aria-pressed=true]{background:var(--ink);color:white}
 .range{background:#ffffff9c;text-align:center;margin:14px 0 18px;padding:9px 3px;border-radius:28px;white-space:pre-wrap;font-weight:720;box-shadow:0 3px 14px #65361213}
-.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gallery,.results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .poster{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;min-height:210px;aspect-ratio:.73;width:100%;padding:12px;overflow:hidden;border-radius:18px;color:white;background:var(--ink)}
 .poster:before,.poster:after{content:"";position:absolute;inset:0;z-index:-1}
 .poster:before{background:url(games.webp) var(--x,0%) var(--y,0%)/203% 203%}
 .tile1,.tile3{--x:100%}
 .tile2,.tile3{--y:100%}
-.poster:after{background:linear-gradient(transparent 42%,#12151c33 57%,#111722e8 80%,#0d131e 99%)}
+.poster:after{background:linear-gradient(transparent 34%,#12151c99 56%,#111722f0 77%,#0d131e 99%)}
 .poster strong{font-size:clamp(17px,5vw,25px);line-height:1.15;letter-spacing:-.025em}
 .badge{position:absolute;top:10px;left:10px;background:white;color:var(--ink);padding:5px 9px;border-radius:20px;gap:5px;font-weight:770;font-size:12px}
-.availability{font-size:14px;line-height:1.25;margin-top:3px;font-weight:620}
-.ready{color:#ffb579;gap:2px}
+.availability{gap:5px;width:fit-content;max-width:100%;margin-top:9px;padding:5px 10px;border-radius:20px;background:#fcf7f0;color:var(--ink);font-size:13px;font-weight:780;line-height:1.2;text-shadow:none}
+.availability svg{width:14px;height:14px;stroke-width:2.2}
+.planned{background:var(--orange)}
+.todo{background:#fffaf4;color:#433b34}
+.fixture .availability{font-size:12px;padding:4px 9px;margin-top:4px}
+.fixture .todo{background:#f0ede8}
+.fixture .hit{color:var(--green);background:#e0faed}
+.fixture .miss{color:var(--red);background:#ffe8e8}
 .date,.recent{margin:16px 2px 12px;font-size:19px}
 .recent{font-size:23px;margin-top:28px;margin-bottom:4px}
-.finished{border:3px solid white;box-shadow:0 4px 12px #54290322;padding:0;overflow:hidden;border-radius:19px;margin-bottom:12px}
+.recent+p{margin:0 2px 12px;font-size:15px}
+.panel.finished{display:grid;grid-template-rows:auto 1fr 1fr auto;border:2px solid white;box-shadow:0 4px 12px #5429031c;padding:0;overflow:hidden;border-radius:18px}
 .panorama{display:block;background:var(--ink) url(sheets.webp) center var(--pos,0%)/100% 406%}
 .pic1{--pos:33.33%}
 .pic2{--pos:66.67%}
 .pic3{--pos:100%}
-.finished .panorama{aspect-ratio:2.8;border-radius:14px;margin-bottom:7px}
-.score{padding:0 15px;font-size:18px;line-height:1.45}
-.score span:last-child{font-weight:740;font-variant-numeric:tabular-nums}
-.winner,.winner span:last-child{font-weight:850}
-.outcome{margin-top:7px;background:var(--tint);min-height:36px;font-size:15px;padding:5px 10px 5px 14px}
+.finished .panorama{position:relative;width:100%;aspect-ratio:1.55;border-radius:15px 15px 0 0;margin-bottom:6px;background-size:171% 406%}
+.finished .badge{top:8px;left:8px;font-size:11px;padding:5px 8px}
+.score{gap:4px;padding:3px 9px;font-size:clamp(14px,3.98vw,19px);line-height:1.16}
+.score b{font-weight:680;font-size:1.12em;font-variant-numeric:tabular-nums}
+.winner,.winner b{font-weight:850}
+.outcome{margin-top:6px;gap:5px;background:var(--tint);min-height:38px;font-size:14px;padding:6px 8px}
 .outcome svg:first-child{border:2px solid currentColor;border-radius:50%;padding:1px;stroke-width:3}
 .outcome b{margin-right:auto;letter-spacing:-.02em}
 .outcome.hit,.hit .mark{background:#e0faed}
 .outcome.miss,.miss .mark{background:#ffe8e8}
-.outcome strong{font-size:16px}
+.outcome strong{font-size:15px;white-space:nowrap}
 /* Bilancio */
 .bilancio header{margin:5px -7px 16px}
 .bilancio h1{grid-area:1/2;font-size:28px}
-.bilancio .tag{font-size:14px;height:34px}
+.bilancio .tag{font-size:14px;height:44px}
 .bilancio main .switch{padding:4px;background:white;border:1px solid var(--line);border-radius:20px}
 .bilancio main .switch button{min-height:47px;font-weight:600;color:var(--muted);border-radius:16px}
 .bilancio main .switch [aria-pressed=true]{color:var(--accent);box-shadow:inset 0 -3px var(--accent);font-weight:790}
@@ -142,6 +149,14 @@ nav [aria-current]{background:var(--orange);color:var(--ink);font-weight:800}
 .market strong{text-align:center}
 .market span:last-child{text-align:right;color:var(--muted)}
 .breakdown .notice{border-top:1px solid var(--line);margin:18px 0 8px}
+/* Simulazione */
+.simulation[open]{height:fit-content}
+.simulation #detail>.notice{margin:0 0 12px;font-weight:670}
+.simulation #detail .summary{margin-top:0}
+.rules{margin:18px 6px}
+.rules h3{font-size:19px}
+.rules p{margin-top:7px;font-size:15px}
+.simulation .cta{width:100%;min-height:48px}
 /* Pannello partita */
 dialog{position:fixed;inset:auto 0 0;width:100%;max-width:530px;margin:auto;max-height:88vh;max-height:88dvh;height:88dvh;background:white;overscroll-behavior:contain;border-radius:28px 28px 0 0;scroll-padding-top:145px}
 dialog::backdrop{background:#14182066;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -217,7 +232,10 @@ summary::-webkit-details-marker{display:none}
   .leg strong,.result,.market{font-size:16px}
   .alternatives summary strong{font-size:18px}
   .performance strong{font-size:21px}
-  .outcome{gap:5px;font-size:14px;padding-inline:6px}
+  .outcome{gap:3px;font-size:12px;padding-inline:5px}
+  .outcome strong{font-size:13px}
+  .availability{font-size:12px;padding:5px 8px}
+  .score{padding-inline:6px;font-size:13px}
 }
 @media(min-width:640px){
   .hero{min-height:284px;font-size:18px}
@@ -225,14 +243,13 @@ summary::-webkit-details-marker{display:none}
   .hero .caption,.hero .cta{font-size:19px}
   .gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
   .poster strong{font-size:21px}
-  .finished .panorama{aspect-ratio:3.3}
+  .finished .panorama{aspect-ratio:2.2;background-size:120% 406%}
   .days button{margin:0 6px}
   dialog{inset:0;border-radius:24px;max-height:90dvh}
 }
 @media(min-height:800px) and (max-width:480px){
   .gallery{row-gap:9px}
   .poster:nth-child(4n+5):not(:first-child),.poster:nth-child(4n+6){margin-top:30px}
-  .recent{margin-top:42px}
   .alternatives+.forecast{margin-top:32px}
 }
 .waiting{margin-top:38px}

@@ -52,7 +52,7 @@ const chosen = g => g.picks[g.ticketIndex];
 const pending = g => !g.score && ['scheduled','pregame'].includes(g.state) && Date.parse(g.start)>Date.now();
 const exception = g => !g.score && Boolean(state[g.state]);
 const cardLabel = g => g.score ? (chosen(g)?outcome(chosen(g)):'Finale') :
-  pending(g)?(chosen(g)?'Schedina pronta':'Da preparare'):deadline(g);
+  pending(g)?(chosen(g)?'Programmata':'Da fare'):deadline(g);
 const outcome = p => 'Schedina '+p.status.toLowerCase();
 const color = value => value>0?'gain':value<0?'loss':'';
 const main = $('main');
@@ -101,6 +101,15 @@ function fraction(record,noun=false) {
 function pendingNote(sim) {
   return sim.pendingCents?compact(sim.pendingCents)+' in attesa, esclusi dal saldo':'Solo schedine concluse';
 }
+function statusBadge(parent,g) {
+  const planned=pending(g) && chosen(g);
+  const badge=add(parent,'span','','availability');
+  if (pending(g)) {
+    badge.classList.add(planned?'planned':'todo');
+    icon(badge,planned?'calendar':'clock');
+  } else if (g.score) badge.classList.add(tone(chosen(g)?.status));
+  add(badge,'span',cardLabel(g));
+}
 function hero(g) {
   const b=gameButton(main,g,'hero');
   const ticket=chosen(g);
@@ -108,6 +117,7 @@ function hero(g) {
   add(b,'strong',matchName(g));
   const link=add(b,'span',g.score?'Vedi risultato':ticket?'Apri schedina':'Apri partita','cta');
   icon(link,'next');
+  if (pending(g) && !ticket) return statusBadge(b,g);
   add(b,'span',g.score?g.score.join(' – '):pending(g)&&ticket?
     (ticket.parts?'Doppia':'Singola')+'  ·  Quota '+ticket.quote:cardLabel(g),'caption');
 }
@@ -144,7 +154,7 @@ function home() {
     add(row,'span','','thumb');
     const info=add(row,'span');
     add(info,'strong',matchName(g));
-    add(info,'small',cardLabel(g));
+    statusBadge(info,g);
     icon(row,'arrow');
   }
   const summary=add(main,'section','','panel overview');
@@ -187,40 +197,38 @@ function posters(games) {
     add(badge,'span',kickoff(g));
     add(card,'strong',nameOf(g.home));
     add(card,'strong',nameOf(g.away));
-    const label=add(card,'span',cardLabel(g),'availability');
-    if (chosen(g) && pending(g)) {
-      label.classList.add('ready');
-      icon(label,'next');
-    }
+    statusBadge(card,g);
   });
 }
 function results(games) {
-  let last;
+  if (!games.length) return;
+  const grid=add(main,'div','','results');
   games.forEach((g,i)=>{
-    const date=capital(format(g.start,{weekday:'long',day:'numeric',month:'long'}));
-    if (date!==last) add(main,'h2',date,'date');
-    last=date;
-    const b=gameButton(main,g,'panel finished');
-    add(b,'span','','panorama pic'+(i%2?3:2));
+    const b=gameButton(grid,g,'panel finished');
+    const art=add(b,'span','','panorama pic'+(i%2?3:2));
+    const badge=add(art,'span','','badge');
+    icon(badge,'calendar');
+    add(badge,'span',day(g.start)+' · Finale');
     [g.home,g.away].forEach((team,j)=>{
       const row=add(b,'span','','score'+(g.score?.[j]>g.score?.[1-j]?' winner':''));
-      add(row,'span',short(team));
-      add(row,'span',g.score?.[j]??'—');
+      add(row,'span',nameOf(team));
+      add(row,'b',g.score?.[j]??'—');
     });
     const pick=chosen(g);
     const status=pick?.status || g.prediction?.status;
     const bar=add(b,'span','','outcome '+tone(status));
     if (tone(status)!=='wait') icon(bar,status==='Presa'?'check':'cross');
-    add(bar,'b',pick?outcome(pick):g.prediction?'Modello · '+status:'Nessuna schedina');
+    add(bar,'b',pick?status:g.prediction?'Modello · '+status:'Nessuna schedina');
     if (g.simulation?.stakedCents) add(bar,'strong',euros(g.simulation.netCents,true));
-    icon(bar,'arrow');
+    b.setAttribute('aria-label',[short(g.home),short(g.away),longDay(g.start),g.score?.join(' a '),
+      pick?outcome(pick):'',bar.querySelector('strong')?.textContent || (!pick?bar.textContent:'')].join(' '));
   });
 }
 
-function summaryPanel(weekly) {
-  const box=add(main,'section','','panel summary');
-  add(box,'h2',markets?'Tutte le previsioni':'Le mie schedine');
-  const stats=markets?weekly.all:weekly.tickets;
+function summaryPanel(parent,weekly,byMarket) {
+  const box=add(parent,'section','','panel summary');
+  add(box,'h2',byMarket?'Tutte le previsioni':'Le mie schedine');
+  const stats=byMarket?weekly.all:weekly.tickets;
   const top=add(box,'div','','performance');
   const ring=add(top,'div','','ring');
   ring.style.setProperty('--rate',(stats.rate??0)+'%');
@@ -230,7 +238,7 @@ function summaryPanel(weekly) {
   const losses=stats.lost+(stats.lost===1?' persa':' perse');
   add(numbers,'p',losses+' · '+stats.pending+' in attesa'+
     (stats.void?' · '+stats.void+(stats.void===1?' annullata':' annullate'):''));
-  if (markets) return;
+  if (byMarket) return;
   const sim=weekly.simulation;
   for (const [label,value] of [['Saldo netto',sim.netCents],['Puntato',sim.stakedCents],['Incassato',sim.returnedCents]]) {
     const net=label==='Saldo netto';
@@ -246,7 +254,7 @@ function report() {
   const summary=data.weekly;
   add(main,'h2',longDay(data.start)+' – '+longDay(data.end),'period');
   add(main,'p',markets?'Percentuali sulle sole previsioni concluse':compact(summary.simulation.unitCents)+' simulati per schedina');
-  summaryPanel(summary);
+  summaryPanel(main,summary,markets);
   const box=add(main,'section','','panel breakdown');
   add(box,'h2',markets?'Risultati per tipo':'Ultimi risultati');
   if (markets) {
@@ -459,7 +467,32 @@ function drawSheet() {
   analysis(out,g);
   add(out,'p',short(g.home)+' – '+short(g.away)+' · '+when(g.start)+' a Sydney · Simulazione senza denaro','recap');
 }
+function openSimulation() {
+  const {weekly,start,end}=data;
+  dialog.classList.add('simulation');
+  $('#match').textContent='Simulazione';
+  $('#when').textContent=longDay(start)+' – '+longDay(end);
+  $('#tabs').hidden=true;
+  const out=$('#detail');
+  out.replaceChildren();
+  add(out,'p',compact(weekly.simulation.unitCents)+' virtuali per schedina. Nessuna puntata reale.','notice');
+  summaryPanel(out,weekly,false);
+  const rules=add(out,'div','','rules');
+  add(rules,'h3','Come si calcola il saldo');
+  add(rules,'p','Per ogni partita conta solo la schedina in evidenza. Se è una doppia, devono riuscire entrambe le scelte.');
+  add(rules,'p','Dagli incassi, che includono la puntata, sottraiamo le puntate delle schedine concluse. Le altre previsioni e le annullate non incidono sul saldo.');
+  const link=button(out,'Apri bilancio','cta',()=>{
+    dialog.close();
+    go('bilancio');
+  });
+  icon(link,'next');
+  dialog.showModal();
+  dialog.scrollTop=0;
+}
+$('.tag').onclick=openSimulation;
 function openGame(g) {
+  dialog.classList.remove('simulation');
+  $('#tabs').hidden=false;
   activeGame=g;
   other=false;
   drawSheet();
@@ -492,6 +525,7 @@ function render() {
   if (page==='bilancio') report();
   $('#stamp').textContent='Aggiornato il '+when(data.published)+' a Sydney';
   $('nav').hidden=false;
+  $('.tag').disabled=false;
 }
 async function load() {
   const response=await fetch('week.json?v='+Date.now(),{cache:'no-store',credentials:'same-origin'});
