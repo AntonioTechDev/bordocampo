@@ -242,3 +242,13 @@ main,.top-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .selected-pick p{font-size:15px;margin-top:8px;color:var(--ink)}
 .price small{margin-top:5px}
 .top .day-choice button{font-size:clamp(13px,3.8vw,16px)}
+.watch h2,.no-choice h2{font-size:19px;line-height:1.2}
+.watch p,.no-choice p{font-size:14px;color:var(--muted);line-height:1.4;margin-top:6px}
+.no-choice{background:var(--ink);color:white}
+.no-choice p{color:#f3e8df}
+.watch-row{display:grid;grid-template-columns:1fr 16px;align-items:center;text-align:left;width:100%;border-top:1px solid var(--line);margin-top:12px;padding:12px 0 0;gap:4px 8px}
+.watch-row small,.watch-row b,.watch-row span{grid-column:1}
+.watch-row small{font-size:13px}
+.watch-row b{font-size:16px;line-height:1.25}
+.watch-row span{font-size:14px;color:var(--accent);font-weight:650;font-variant-numeric:tabular-nums}
+.watch-row svg{grid-column:2;grid-row:1/4;width:16px;color:var(--muted)}

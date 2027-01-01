@@ -194,7 +194,17 @@ function drawSheet() {
       add(current,'small',originalMarket(pick));
       add(current,'p','Quota '+numQuote(pick.price)+' · Stima '+percent(100*pick.probability)+' · '+(pick.book||''));
       if (pick.reason) add(current,'p',pick.reason.replace(/(\d)\.(\d)/g,'$1,$2'));
-    } else add(out,'p','Questa partita non è nella Top 10.','selection-note');
+      calibratedDetail(current,pick);
+    } else {
+      const missed=observations(boards.daily?.[dateKey(g.start)]).find(p=>p.league===g.league&&p.home===g.home&&p.away===g.away&&Date.parse(p.start)===Date.parse(g.start));
+      if(missed) {
+        const card=add(out,'section','','selected-pick');
+        add(card,'b','Esclusa dalla simulazione');
+        add(card,'h3',actionTitle(missed));
+        add(card,'small','Quota '+numQuote(missed.price)+' · '+missed.book+' · '+when(missed.at));
+        calibratedDetail(card,missed);
+      } else add(out,'p','Questa partita non è nella Top 10.','selection-note');
+    }
   }
   if (!['nba','nbl'].includes(g.league)) return footballDetails(out,g);
   if (other===2&&g.league==='nba') return nbaStats(out,g);
@@ -234,7 +244,7 @@ function drawSheet() {
   const offer=g.candidates?.find(p=>p.market==='Vincente'&&(!prediction||p.title===prediction.team));
   if (!prediction&&!offer) return add(out,'p','Nessuna stima disponibile sulla vincente.','empty');
   const box=add(out,'section','','panel prediction');
-  add(box,'small','Vincente del modello');
+  add(box,'small',boards.trial?.policy?'Stima sportiva prima della correzione':'Vincente del modello');
   add(box,'h3',prediction?prediction.team+' · '+prediction.chance+'%':offer.title+' · '+percent(offer.probability*100));
   if (prediction?.score) add(box,'p','Punteggio atteso '+prediction.score);
   if (prediction?.at) add(box,'small','Stima del '+when(prediction.at)+' a Sydney');
@@ -394,7 +404,7 @@ const numQuote=v=>v.toFixed(2).replace('.',',');
 function trialRules() {
   const t=boards.trial||{};
   return {
-    start:t.start||'2027-01-01',end:t.end||'2027-01-30',stake:Math.round((t.stake||10)*100),
+    policy:t.policy, start:t.start||'2027-01-01',end:t.end||'2027-01-30',stake:Math.round((t.stake||10)*100),
     probability:t.probability??0.525,main:t.tiers?.main??1.95,extra:t.tiers?.extra??1.80
   };
 }
@@ -406,14 +416,22 @@ function dailyInfo() {
   const out=infoSheet('Come funziona la Top 10',trialPeriod(t)+' · Sydney');
   const rules=add(out,'div','','rules trial-rules');
   add(rules,'h3','Una singola per partita');
-  add(rules,'p','Al massimo 10 scelte al giorno tra calcio e basket. Servono una quota prepartita verificata di almeno '+numQuote(t.extra)+' e una probabilità stimata di almeno il '+percent(100*t.probability)+'.');
-  add(rules,'p','Hanno la precedenza le quote da '+numQuote(t.main)+' in su. Poi contano la probabilità stimata e, a parità di stima, la quota. Prima del via la lista può cambiare.');
+  if(t.policy) {
+    add(rules,'p','Dal '+day(t.policy.start)+' selezioniamo fino a 10 singole tra NBA, NBL e calcio. Nel basket valutiamo la vincente, supplementari inclusi. Nel calcio valutiamo se ci saranno almeno 3 gol o al massimo 2 nei 90 minuti e recupero.');
+    add(rules,'h3','Quando entra una scelta?');
+    add(rules,'p','Servono una quota da '+numQuote(t.policy.price)+' e una probabilità ricalibrata di almeno il '+percent(100*t.policy.probability)+'. La stima deve anche raggiungere il punto di pareggio della quota, prima dei costi.');
+    add(rules,'p','A quota 1,60 occorre il 62,5% per andare in pari. Ordiniamo le scelte per probabilità × quota e poi per probabilità. Usiamo i valori prima di arrotondarli. La lista può cambiare fino al via.');
+  } else {
+    add(rules,'p','Al massimo 10 scelte al giorno tra calcio e basket. Servono una quota prepartita verificata di almeno '+numQuote(t.extra)+' e una probabilità stimata di almeno il '+percent(100*t.probability)+'.');
+    add(rules,'p','Hanno la precedenza le quote da '+numQuote(t.main)+' in su. Poi contano la probabilità stimata e, a parità di stima, la quota. Prima del via la lista può cambiare.');
+  }
   add(rules,'h3','Un unico bilancio');
   add(rules,'p',compact(t.stake)+' virtuali per singola per 30 giorni. Gli incassi includono la puntata. Dal totale incassato sottraiamo le puntate delle singole concluse. Le annullate e le scelte in attesa sono escluse.');
   add(rules,'p','Il ROI misura il saldo netto in percentuale sul puntato. Le scelte di domani sono in anteprima.');
   const more=add(rules,'details','','trial-more');
   add(more,'summary','Come stimiamo le probabilità');
   add(more,'p','Nel calcio il modello di Poisson considera gol fatti e subiti, avversario e fattore campo. Nel basket contano attacco, difesa, avversari e campo. Le stime possono sbagliare.');
+  if(t.policy) add(more,'p','Combinando i dati sportivi con la quota, il modello corregge la stima per campionato e mercato. Coefficienti fissi, versione '+t.policy.version+'. I test storici non dimostrano un profitto stabile.');
   const link=button(out,'Apri bilancio','cta',()=>{dialog.close();navigate('esiti');});
   icon(link,'next');
 }
@@ -421,8 +439,9 @@ function trialRows(slate,t) {
   // The published order includes the priority rule and any locked selections.
   const seen=new Set(),rows=[];
   for(const p of Array.isArray(slate?.rows)?slate.rows:[]) {
-    if (!Number.isFinite(p?.price)||p.price<t.extra||!Number.isFinite(p.probability)||
-        p.probability<t.probability||p.probability>1) continue;
+    const policy=p?.version&&p.version===t.policy?.version?t.policy:null;
+    if (!Number.isFinite(p?.price)||p.price<(policy?.price??t.extra)||!Number.isFinite(p.probability)||
+        p.probability<(policy?.probability??t.probability)||p.probability>1) continue;
     const id=[p.league,p.home,p.away,p.start].join('|');
     if(seen.has(id)) continue;
     seen.add(id);
@@ -475,6 +494,7 @@ function selectionRow(parent,p,index,key) {
     add(line,'b','Quota '+numQuote(p.price));
     add(line,'strong','Stima '+percent(100*p.probability));
     add(card,'small',quote+' · Teorica '+numQuote(1/p.probability));
+    calibratedDetail(card,p);
     add(card,'b',p.status+(p.score?' · Finale '+p.score.join(' – '):''),'status '+tone(p.status));
     const win=euros(Math.round(t.stake*p.price)-t.stake,true);
     let note='Con '+compact(t.stake)+' virtuali, '+win+' se presa o '+euros(-t.stake,true)+' se persa.';
@@ -516,6 +536,30 @@ function dayRows(offset) {
 function defaultDay() {
   return !dayRows(0).length&&dayRows(1).length?1:0;
 }
+function observations(slate) {
+  return (slate?.watch||[]).filter(p=>Date.parse(p.start)>Date.now());
+}
+function calibratedDetail(box,p) {
+  if(!p.version) return;
+  add(box,'p','Stima sportiva '+percent(100*p.statProbability)+' · Ricalibrata '+percent(100*p.probability)+' · Per il pareggio '+percent(100/p.price)+'.');
+  add(box,'p',p.status==='Esclusa'?'La stima è sotto il pareggio. Nessuna puntata simulata.':'La stima raggiunge il pareggio previsto a questa quota, prima dei costi.');
+}
+function watchList(rows) {
+  const panel=add(main,'section','','panel watch');
+  add(panel,'h2','Sotto soglia · '+rows.length);
+  add(panel,'p','Queste partite restano fuori dal bilancio. La stima è più bassa della probabilità necessaria per andare in pari.');
+  for(const p of rows) {
+    const b=button(panel,'','watch-row',()=>{
+      const match=fixtures(p.league).find(g=>g.home===p.home&&g.away===p.away&&Date.parse(g.start)===Date.parse(p.start));
+      if(match) openGame(match);
+    });
+    b.setAttribute('aria-haspopup','dialog');
+    add(b,'small',competitions[p.league]+' · '+time(p.start)+' · '+p.home+' – '+p.away);
+    add(b,'b',actionTitle(p)+' · '+numQuote(p.price));
+    add(b,'span','Stima '+percent(100*p.probability)+' · Serve '+percent(100/p.price));
+    icon(b,'arrow');
+  }
+}
 function dailyHome() {
   const key=nextDay(today(),dayOffset);
   const slate=boards.daily?.[key], t=trialRules();
@@ -524,7 +568,7 @@ function dailyHome() {
   toggle(switcher,labels,dayOffset,i=>{dayOffset=i;render();});
   const rows=trialRows(slate,t);
   const intro=add(main,'div','','top-intro');
-  add(intro,'b','Quota ≥ '+numQuote(t.extra)+' · Stima ≥ '+percent(t.probability*100));
+  add(intro,'b',t.policy?'Stime ricalibrate · v'+t.policy.version:'Quota ≥ '+numQuote(t.extra)+' · Stima ≥ '+percent(t.probability*100));
   const info=button(intro,'Criteri','link trial-info',dailyInfo);
   icon(info,'info');
   const note=key>t.end?(today()>t.end?'Prova conclusa · Fuori simulazione':'Fuori simulazione'):
@@ -532,7 +576,13 @@ function dailyHome() {
   add(intro,'small',note+' · Orari di Sydney');
   const list=add(main,'ol','','top-list');
   rows.forEach((p,i)=>selectionRow(add(list,'li'),p,i,key));
-  if(!rows.length) add(main,'p',slate?'Nessuna singola soddisfa i criteri per ora.':'Giornata in aggiornamento.','panel empty');
+  const missed=observations(slate);
+  if(!rows.length) {
+    const empty=add(main,'section','','panel no-choice');
+    add(empty,'h2',slate?'Nessuna singola per ora':'Giornata in aggiornamento');
+    if(slate) add(empty,'p',missed.length?'Nessuna quota supera tutti i controlli. Nessun importo impegnato.':'Non ci sono ancora scelte con stima e quota sufficienti.');
+  }
+  if(missed.length) watchList(missed);
   coveragePanel(slate?.coverage);
 }
 function coveragePanel(coverage) {
@@ -548,7 +598,7 @@ function coveragePanel(coverage) {
     add(col,'small',text);
   }
   if(sum('eligible')>10) add(box,'p','Mostriamo le prime 10 su '+sum('eligible')+' partite che superano le soglie.');
-  add(box,'p','Contiamo le partite con almeno una quota abbinata a una stima. Alcuni mercati e le quote sui giocatori hanno copertura parziale.');
+  add(box,'p',boards.trial?.policy?'Le quote disponibili includono tutti i mercati rilevati. Per la Top 10 valutiamo la vincente nel basket e il totale di 2,5 gol nel calcio.':'Contiamo le partite con almeno una quota abbinata a una stima.');
   const more=add(box,'details','','trial-more coverage-details');
   add(more,'summary','Partite e mercati valutati');
   for(const [code,c] of groups) {
