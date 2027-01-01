@@ -547,7 +547,7 @@ function render() {
     report();
     if (nba) nbaTest();
   }
-  $('#stamp').textContent=(nba&&data?'NBA · '+data.boxes+' tabellini su '+data.finals+' · ':'')+'Aggiornato il '+when(data?.published||boards.published)+' a Sydney';
+  $('#stamp').textContent=!(data?.published||boards.published)?'':(nba&&data?'NBA · '+data.boxes+' tabellini su '+data.finals+' · ':'')+'Aggiornato il '+when(data?.published||boards.published)+' a Sydney';
   $('.tag').disabled=false;
 }
 async function load() {
@@ -567,9 +567,10 @@ async function load() {
       dialog.addEventListener('close',render,{once:true});
     } else render();
   }
+  setInterval(()=>{if(current!==today()) refresh();},60000);
   window.addEventListener('pageshow',e=>{if(e.persisted) refresh();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden) refresh();});
-  for(const g of [...boards.games,...(boards.nba?.games||[]),...(boards.nba?.upcoming||[]),...Object.values(boards.football||{}).flatMap(l=>l.games)]) {
+  for(const g of [...(boards.games||[]),...(boards.nba?.games||[]),...(boards.nba?.upcoming||[]),...Object.values(boards.football||{}).flatMap(l=>l?.games||[])]) {
     const delay=Date.parse(g.start)-Date.now();
     if(delay>0 && delay<2147483000) setTimeout(refresh,delay+100);
   }
@@ -741,7 +742,7 @@ function allCompetitions() {
       const labels=add(b,'span');
       add(labels,'b',competitions[key]);
       add(labels,'small',nations[key]);
-      const first=current?.games.find(pending);
+      const first=current?.games?.find(pending);
       add(b,'small',!current?'Dati in attesa':first?kickoff(first):'Nessuna in arrivo');
       icon(b,'arrow');
     }
@@ -759,71 +760,144 @@ function infoSheet(title,subtitle) {
   dialog.scrollTop=0;
   return out;
 }
+const numQuote=v=>v.toFixed(2).replace('.',',');
+const tierNames={main:'Principali',extra:'Altre occasioni'};
+function trialRules() {
+  const t=boards.trial||{};
+  return {
+    start:t.start||'2027-01-01',end:t.end||'2027-01-30',stake:Math.round((t.stake||10)*100),
+    probability:t.probability??0.525,main:t.tiers?.main??1.95,extra:t.tiers?.extra??1.80
+  };
+}
+function trialPeriod(t) {
+  return day(t.start)+' – '+longDay(t.end)+' '+t.end.slice(0,4);
+}
+function tierLabel(t,tier) {
+  return tier==='main'?'Quota ≥ '+numQuote(t.main):'Quota da '+numQuote(t.extra)+' a meno di '+numQuote(t.main);
+}
 function dailyInfo() {
-  const out=infoSheet('Come funziona','Solo simulazione · 10 € per scelta');
-  const rules=add(out,'div','','rules');
+  const t=trialRules();
+  const out=infoSheet('Criteri della Top 10',trialPeriod(t)+' · Sydney');
+  const rules=add(out,'div','','rules trial-rules');
   add(rules,'h3','Una scelta per partita');
-  add(rules,'p','La Top 10 richiede una quota prepartita di almeno 2,00 e una probabilità stimata di almeno il 60%. Le quote teoriche e le probabilità ricavate dalla sola quota non valgono.');
-  add(rules,'p','Ordine per probabilità stimata, poi per quota. La lista può cambiare fino al via. Una scelta già iniziata conserva il suo posto. Le quote sono quelle rilevate all’ora indicata.');
-  add(rules,'h3','Bilancio separato');
-  add(rules,'p','Contano solo le scelte della Top 10. Le simulazioni di prova NBA e NBL restano nelle pagine dei campionati. Una stima del 60% può essere sbagliata, soprattutto quando il mercato è in disaccordo.');
-  add(rules,'p','Calcio · Poisson su gol fatti e subiti, avversario e fattore campo. Basket · Punti segnati e subiti, forza degli avversari e campo. I dati dei singoli calciatori sono informativi.');
+  add(rules,'p','Massimo 10 scelte al giorno tra tutti i campionati. Servono una quota prepartita verificata e una probabilità stimata di almeno il '+percent(100*t.probability)+'.');
+  for (const tier of Object.keys(tierNames)) {
+    const row=add(rules,'div','','trial-band');
+    add(row,'b',tierNames[tier]);
+    add(row,'small',tierLabel(t,tier));
+  }
+  add(rules,'p','Le principali hanno la precedenza. In ogni gruppo ordiniamo per probabilità, poi per quota. La lista può cambiare fino al via. Le scelte già iniziate conservano il posto.');
+  add(rules,'h3','Due bilanci separati');
+  add(rules,'p',compact(t.stake)+' virtuali per scelta durante i 30 giorni di prova. Domani resta in anteprima. Le scelte in attesa e annullate sono escluse dal calcolo.');
+  add(rules,'p','Il saldo è l’incasso meno il puntato sulle scelte concluse. Il ROI indica il saldo in percentuale sul puntato. Le simulazioni NBA e NBL restano separate.');
+  const more=add(rules,'details','','trial-more');
+  add(more,'summary','Come stimiamo le probabilità');
+  add(more,'p','Nel calcio il modello di Poisson considera gol fatti e subiti, avversario e fattore campo. Nel basket contano punti fatti e subiti, avversari e campo. I dati dei singoli calciatori sono informativi.');
+  add(more,'p','Le stime possono sbagliare. Le quote teoriche e le probabilità ricavate dalla sola quota non valgono per la selezione.');
   const link=button(out,'Apri bilancio','cta',()=>{dialog.close();navigate('esiti');});
   icon(link,'next');
 }
-const numQuote=v=>v.toFixed(2).replace('.',',');
-function selectionRow(parent,p,index) {
+function trialRows(slate,t) {
+  const source=Array.isArray(slate?.rows)?slate.rows:[];
+  const rows=[],seen=new Set();
+  for (const tier of Object.keys(tierNames)) {
+    for (const p of source) {
+      if (!p || !Number.isFinite(p.price) || !Number.isFinite(p.probability) ||
+          p.probability<t.probability || p.probability>1 || p.price<t.extra) continue;
+      const band=p.tier;
+      if (band!==tier || (p.price>=t.main)!==(tier==='main')) continue;
+      const id=[p.league,p.home,p.away,p.start].join('|');
+      if (seen.has(id)) continue;
+      seen.add(id);
+      rows.push({...p,tier,status:p.status||'In attesa',market:p.market||'Altro'});
+      if(rows.length===10) return rows;
+    }
+  }
+  return rows;
+}
+function selectionRow(parent,p,index,key) {
+  const t=trialRules();
+  const inPeriod=key>=t.start && key<=t.end;
+  const stamp=p.start?when(p.start):day(key);
+  const title=competitions[p.league]||p.league||'Partita';
+  const fixture=[p.home,p.away].filter(Boolean).join(' – ');
+  const quote=(p.book||'Quota')+(p.at?' · '+when(p.at):'');
   const b=button(parent,'','panel shortlist',()=>{
-    const out=infoSheet(p.home+' – '+p.away,competitions[p.league]+' · '+when(p.start)+' a Sydney');
-    const card=add(out,'div','','panel nba-test');
-    add(card,'small',p.market+' · '+p.status);
+    const out=infoSheet(fixture,title+' · '+stamp+' a Sydney');
+    const card=add(out,'div','','panel nba-test trial-detail');
+    add(card,'small',tierNames[p.tier]+' · '+p.market);
     add(card,'h3',p.title);
-    add(card,'p',p.reason.replace(/(\d)\.(\d)/g,'$1,$2'));
+    if(p.reason) add(card,'p',p.reason.replace(/(\d)\.(\d)/g,'$1,$2'));
     const line=add(card,'div','','line');
-    add(line,'b',p.book+' · '+numQuote(p.price));
-    add(line,'strong',percent(100*p.probability));
-    add(card,'small','Quota rilevata il '+when(p.at)+' · Teorica '+numQuote(1/p.probability));
-    if(p.score) add(card,'p','Finale '+p.score.join(' – '));
-    add(card,'p','Con 10 € simulati, netto in caso di vincita '+euros(Math.round(1000*(p.price-1)),true)+'. In caso di perdita −10 €.');
-    const btn=button(out,'Apri campionato','cta',()=>{dialog.close();navigate(p.league);});
-    icon(btn,'next');
+    add(line,'b','Quota '+numQuote(p.price));
+    add(line,'strong',percent(100*p.probability)+' stimato');
+    add(card,'small',quote+' · Teorica '+numQuote(1/p.probability));
+    add(card,'b',p.status+(p.score?' · Finale '+p.score.join(' – '):''),'status '+tone(p.status));
+    const win=euros(Math.round(t.stake*p.price)-t.stake,true);
+    let note='Con '+compact(t.stake)+' virtuali, '+win+' se presa o '+euros(-t.stake,true)+' se persa.';
+    if(p.status==='Presa'||p.status==='Persa') note='Netto simulato '+(p.status==='Presa'?win:euros(-t.stake,true));
+    if(p.status==='Annullata') note='Scelta annullata, esclusa dal bilancio.';
+    if(key>today()) note='Anteprima di domani, esclusa dal bilancio di oggi.';
+    if(!inPeriod) note='Fuori dal periodo della simulazione.';
+    add(card,'p',note,'notice');
+    if(competitions[p.league]) {
+      const btn=button(out,'Apri campionato','cta',()=>{dialog.close();navigate(p.league);});
+      icon(btn,'next');
+    }
   });
+  b.dataset.tier=p.tier;
+  b.setAttribute('aria-haspopup','dialog');
   const line=add(b,'span','','line');
-  add(line,'b',(index+1)+' · '+competitions[p.league]);
-  add(line,'span',when(p.start));
-  add(b,'small',p.home+' – '+p.away);
+  add(line,'b',(index+1)+' · '+title);
+  add(line,'span',stamp);
+  add(b,'small',fixture);
   add(b,'strong',p.title);
-  add(b,'span',p.market+' · '+p.book+' · '+when(p.at));
+  add(b,'span',p.market+' · '+quote);
   const price=add(b,'span','','line');
   add(price,'b','Quota '+numQuote(p.price));
   add(price,'b',percent(p.probability*100)+' stimato');
   icon(price,'arrow');
-  if (p.status!=='In attesa'||Date.parse(p.start)<=Date.now()) add(b,'b',p.status,'status '+tone(p.status));
+  if (page==='esiti'||p.status!=='In attesa'||Date.parse(p.start)<=Date.now()) add(b,'b',p.status,'status '+tone(p.status));
 }
 function dailyHome() {
   const key=nextDay(today(),dayOffset);
-  const slate=boards.daily?.[key];
+  const slate=boards.daily?.[key], t=trialRules();
   const switcher=add(main,'div','','switch day-choice');
   toggle(switcher,['Oggi · '+day(today()),'Domani · '+day(nextDay(today(),1))],dayOffset,i=>{dayOffset=i;render();});
-  if (!slate) return add(main,'p','Giornata in aggiornamento. Ricarica tra qualche minuto.','empty');
-  const {rows,coverage}=slate;
-  const total=k=>Object.values(coverage).reduce((n,t)=>n+t[k],0);
+  const rows=trialRows(slate,t), coverage=slate?.coverage||{};
+  const total=k=>Object.values(coverage).reduce((n,c)=>n+(c?.[k]||0),0);
   const hero=add(main,'section','','daily-hero');
   const label=add(hero,'div','','kicker');
   icon(label,'star');
   add(label,'span','TOP 10  /  '+(dayOffset?'DOMANI':'OGGI'));
-  add(hero,'h2',rows.length?rows.length+(rows.length===1?' scelta':' scelte'):'Nessuna scelta');
-  add(hero,'p',rows.length?'In ordine di probabilità stimata.':total('priced')?'Le quote verificate finora non soddisfano entrambi i criteri.':'Nessuna quota abbinata a una stima per ora.');
+  add(hero,'h2',!slate?'In aggiornamento':rows.length?rows.length+(rows.length===1?' scelta':' scelte'):'Nessuna scelta');
+  add(hero,'p',!slate?'I dati della giornata non sono ancora disponibili.':rows.length?'Prima le principali, poi le altre occasioni.':total('priced')?'Le stime e le quote non raggiungono insieme le soglie.':'Nessuna quota abbinata a una stima per ora.');
   const pills=add(hero,'div','','thresholds');
-  add(pills,'b','Quota ≥ 2,00');
-  add(pills,'b','Stima ≥ 60%');
-  rows.forEach((p,i)=>selectionRow(main,p,i));
+  add(pills,'b','Stima ≥ '+percent(t.probability*100));
+  const info=button(pills,'Criteri','trial-info',dailyInfo);
+  icon(info,'info');
+  const period=key>t.end?(today()>t.end?'Prova conclusa':'Fuori simulazione'):key<t.start?'Prova in arrivo':dayOffset?'Anteprima':'Prova di 30 giorni';
+  const banner=button(main,'','trial-period',()=>navigate('esiti'));
+  add(banner,'b',period);
+  add(banner,'span',trialPeriod(t));
+  icon(banner,'arrow');
+  let rank=0;
+  for (const tier of Object.keys(tierNames)) {
+    const items=rows.filter(p=>p.tier===tier);
+    const group=add(main,'section','','tier-group');
+    group.dataset.tier=tier;
+    const heading=add(group,'div','','tier-heading');
+    add(heading,'h2',tierNames[tier]);
+    add(heading,'b',String(items.length));
+    add(heading,'small',tierLabel(t,tier));
+    items.forEach(p=>selectionRow(group,p,rank++,key));
+  }
   const group=add(main,'section','','panel scan');
   const head=add(group,'div','','heading');
   add(head,'h2','Partite del giorno');
-  const info=button(head,'Criteri','link',dailyInfo);
-  icon(info,'info');
+  if (!slate?.coverage) add(head,'small','Dati in attesa');
   const strip=add(group,'div','','totals');
+  strip.hidden=!slate?.coverage;
   for(const [k,text] of [['games','In calendario'],['forecast','Con stima'],['priced','Con quota e stima']]) {
     const col=add(strip,'div');
     add(col,'b',total(k));add(col,'small',text);
@@ -833,36 +907,91 @@ function dailyHome() {
     const badge=add(row,'span','','crest '+code);
     icon(badge,['nba','nbl'].includes(code)?'ball':'pitch');
     add(row,'b',competitions[code]);
-    add(row,'small',c.games+(c.games===1?' gara':' gare'));
+    add(row,'small',(c?.games||0)+(c?.games===1?' gara':' gare'));
     icon(row,'arrow');
   }
   const link=button(group,'Tutti i campionati','hub-link',()=>navigate('campionati'));
   icon(link,'next');
-  add(main,'p','10 € virtuali per scelta · Orari di Sydney','recap');
+  add(main,'p',(key>=t.start&&key<=t.end?compact(t.stake)+' virtuali per scelta · ':'')+'Orari di Sydney','recap');
+}
+function trialTotals(rows,t) {
+  const wins=rows.filter(p=>p.status==='Presa');
+  const lost=rows.filter(p=>p.status==='Persa').length;
+  const cancelled=rows.filter(p=>p.status==='Annullata').length;
+  const pending=rows.length-wins.length-lost-cancelled;
+  const stakedCents=(wins.length+lost)*t.stake;
+  const returnedCents=wins.reduce((sum,p)=>sum+Math.round(p.price*t.stake),0);
+  return {won:wins.length,lost,void:cancelled,pending,stakedCents,returnedCents,
+    netCents:returnedCents-stakedCents,pendingCents:pending*t.stake};
+}
+function trialROI(stats) {
+  if(!stats.stakedCents) return '—';
+  return (stats.netCents>0?'+':'')+percent(100*stats.netCents/stats.stakedCents);
 }
 function dailyBalance() {
-  const from=nextDay(today(),-6);
-  const rows=Object.entries(boards.daily||{}).filter(([d])=>d>=from&&d<=today()).reverse().flatMap(([,s])=>s.rows);
-  const won=rows.filter(p=>p.status==='Presa');
-  const lost=rows.filter(p=>p.status==='Persa').length;
-  const n=won.length+lost;
-  const net=won.reduce((v,p)=>v+Math.round(1000*p.price),0)-1000*n;
-  const box=add(main,'section','','panel overview');
-  add(box,'small','Top 10 · '+day(from)+' – '+day(today()));
-  add(box,'strong',euros(net,true),'chip '+color(net));
-  add(box,'b',n?won.length+' prese · '+lost+' perse · '+percent(100*won.length/n):'Nessun esito registrato');
-  add(box,'small',rows.filter(p=>p.status==='In attesa').length+' in attesa · 10 € virtuali per scelta');
-  add(box,'p','Il saldo comprende solo le scelte concluse della Top 10.');
-  button(box,'Come si calcola','link',dailyInfo);
-  if (n) {
-    const byMarket=add(main,'section','','panel scan');
-    add(byMarket,'h2','Per tipo di giocata');
-    for(const market of new Set(rows.map(r=>r.market))) {
-      const results=rows.filter(r=>r.market===market && ['Presa','Persa'].includes(r.status));
-      if(results.length) add(byMarket,'p',market+' · '+results.filter(p=>p.status==='Presa').length+' su '+results.length);
+  const t=trialRules(), now=today();
+  const head=add(main,'section','','trial-head');
+  const label=add(head,'div','','heading');
+  add(label,'h2',now>t.end?'Prova conclusa':now<t.start?'Prova in arrivo':'Prova in corso');
+  const info=button(label,'Criteri','link',dailyInfo);
+  icon(info,'info');
+  add(head,'b',trialPeriod(t)+' · 30 giorni');
+  add(head,'p',compact(t.stake)+' virtuali per scelta. Il calcolo include solo le scelte concluse entro oggi nel periodo di prova.');
+  const dates=Object.keys(boards.daily||{}).filter(d=>d>=t.start&&d<=t.end&&d<=now).sort().reverse();
+  const history=dates.flatMap(key=>trialRows(boards.daily[key],t).map((p,index)=>({p,key,index})));
+  for (const tier of Object.keys(tierNames)) {
+    const entries=history.filter(({p})=>p.tier===tier);
+    const rows=entries.map(e=>e.p);
+    const summary={...trialTotals(rows,t),...boards.trial?.balances?.[tier]};
+    const {won,lost,pending,netCents,stakedCents,returnedCents,pendingCents}=summary;
+    const card=add(main,'section','','panel trial-report');
+    card.dataset.tier=tier;
+    const heading=add(card,'div','','tier-heading');
+    add(heading,'h2',tierNames[tier]);
+    add(heading,'small',tierLabel(t,tier));
+    const numbers=add(card,'div','','trial-numbers');
+    for (const [title,value] of [['Saldo netto',euros(netCents,true)],['ROI',trialROI(summary)]]) {
+      const col=add(numbers,'div');
+      add(col,'small',title);
+      add(col,'strong',value,color(netCents));
+    }
+    const counters=add(card,'div','','trial-counts');
+    for(const [text,n] of [['Prese',won],['Perse',lost],['In attesa',pending],['Annullate',summary.void]]) {
+      const col=add(counters,'div');
+      add(col,'b',n);
+      add(col,'small',text);
+    }
+    const sums=add(card,'div','','trial-sums');
+    for (const [title,value] of [['Puntato',stakedCents],['Incassato',returnedCents],['In attesa',pendingCents]]) {
+      const col=add(sums,'div');
+      add(col,'small',title);
+      add(col,'b',euros(value));
+    }
+    if (!won&&!lost) add(card,'p','Nessun esito valido per il calcolo del ROI.','trial-empty');
+    else add(card,'p','Percentuale di successo · '+percent(100*won/(won+lost)),'trial-empty');
+    const markets=add(card,'details','','trial-more trial-markets');
+    add(markets,'summary','Per tipo di giocata');
+    if (!entries.length) add(markets,'p','Nessuna scelta disponibile.');
+    for (const market of new Set(rows.map(p=>p.market))) {
+      const stats=trialTotals(rows.filter(p=>p.market===market),t);
+      const item=add(markets,'div','','trial-market');
+      const line=add(item,'div','','heading');
+      add(line,'b',market);
+      add(line,'b',euros(stats.netCents,true),color(stats.netCents));
+      add(item,'small','Prese '+stats.won+' · Perse '+stats.lost+' · In attesa '+stats.pending+' · Annullate '+stats.void);
+      add(item,'small','Puntato '+euros(stats.stakedCents)+' · Incassato '+euros(stats.returnedCents)+' · ROI '+trialROI(stats));
+    }
+    const log=add(card,'details','','trial-more trial-history');
+    add(log,'summary','Storico delle scelte · '+entries.length);
+    if (!entries.length) add(log,'p','Nessuna scelta registrata nel periodo.');
+    let last;
+    for(const {p,key,index} of entries) {
+      if(last!==key) add(log,'h3',longDay(key));
+      selectionRow(log,p,index,key);
+      last=key;
     }
   }
-  rows.forEach((p,i)=>selectionRow(main,p,i));
+  add(main,'p','Il ROI è il saldo netto diviso per il puntato, in percentuale. Le scelte di domani, in attesa e annullate sono escluse.','recap');
 }
 function soccerCalendar() {
   const future=data.games.filter(g=>!g.score);

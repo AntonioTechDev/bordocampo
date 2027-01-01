@@ -397,3 +397,65 @@ header h1,.bilancio h1{grid-area:1/2;font-size:clamp(20px,5.9vw,28px);letter-spa
   .heading h2{font-size:18px}
   nav button{font-size:13px}
 }
+/* Top 10 · prova di 30 giorni */
+.top main,.esiti main{grid-template-columns:minmax(0,1fr)}
+.daily-hero .thresholds{margin-top:14px}
+.thresholds .trial-info{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;color:white;background:#ffffff1a;border:1px solid #ffffff47;font-weight:720;border-radius:12px}
+.trial-period,.tier-heading,.trial-more summary{display:flex;align-items:center;gap:8px}
+.trial-period{background:#fffcf8;border:1px solid var(--line);border-radius:16px;min-height:48px;padding:9px 13px;font-size:14px}
+.trial-period span{margin-left:auto;color:var(--muted)}
+.trial-period svg{width:16px;color:var(--accent)}
+.tier-group{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.tier-heading{display:grid;grid-template-columns:5px minmax(0,1fr) auto;gap:1px 10px}
+.tier-heading:before{content:"";grid-row:1/3;align-self:stretch;border-radius:4px;background:var(--orange)}
+[data-tier=extra] .tier-heading:before{background:var(--ink)}
+.tier-heading small{grid-column:2;grid-row:2;font-size:14px}
+.tier-heading b{grid-column:3;grid-row:1/3;display:grid;place-items:center;min-width:34px;min-height:34px;border-radius:13px;font-size:17px;background:var(--orange)}
+[data-tier=extra] .tier-heading b{background:var(--ink);color:white}
+.tier-group .tier-heading{margin:4px 4px 2px}
+.shortlist .line:first-child{border-top:none;min-height:22px}
+.shortlist .line:nth-child(5){font-size:15px;color:var(--ink)}
+.shortlist .line:nth-child(5) b:nth-child(2){margin-left:auto}
+.shortlist .line svg{color:var(--accent)}
+.shortlist .status,.trial-detail .status{display:block;margin-top:8px}
+.trial-detail{margin:0 0 16px}
+.trial-detail .line strong{font-size:17px}
+.trial-rules{margin-top:0}
+.trial-rules h3:not(:first-child){margin-top:20px}
+.trial-band{padding:10px 12px;border-radius:13px;margin-top:9px;background:var(--tint)}
+.trial-band+.trial-band{background:var(--paper)}
+.trial-band small{font-size:14px}
+.trial-head{padding:4px 3px}
+.trial-head b{display:block;margin:5px 0;color:var(--accent);font-size:15px}
+.trial-head p,.trial-report p,.trial-market small,.esiti .recap{font-size:14px;line-height:1.4}
+.trial-report{font-variant-numeric:tabular-nums;padding-bottom:5px;box-shadow:0 5px 16px #38180008}
+.trial-numbers,.trial-counts,.trial-sums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+.trial-numbers{border-radius:14px;background:var(--paper);padding:11px 12px}
+.trial-numbers strong{display:block;font-size:clamp(18px,5.9vw,27px);overflow-wrap:normal}
+.trial-numbers div+div,.trial-sums div+div:last-child{text-align:right}
+.trial-counts{grid-template-columns:repeat(4,minmax(0,1fr));text-align:center}
+.trial-counts b{font-size:21px}
+.trial-counts div+div{border-left:1px solid var(--line)}
+.trial-counts small,.trial-sums small{font-size:13px}
+.trial-sums{grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);padding-top:12px;font-size:15px}
+.trial-sums div:nth-child(2){text-align:center}
+.trial-empty{margin:10px 0}
+.trial-more{border-top:1px solid var(--line)}
+.trial-rules .trial-more{margin-top:14px}
+.trial-more summary{min-height:48px;color:var(--accent);font-size:15px;font-weight:780}
+.trial-more summary:after{content:"+";margin-left:auto;font-size:22px}
+.trial-more[open] summary:after{content:"−"}
+.trial-market,.trial-more>p{padding:0 0 12px}
+.trial-market+.trial-market{padding-top:12px;border-top:1px dashed var(--line)}
+.trial-market small{margin-top:4px}
+.trial-history h3{margin:6px 0 10px;font-size:16px}
+.trial-history .shortlist{margin-bottom:12px;padding:12px;background:var(--paper);border-radius:14px}
+.trial-history .shortlist .line{font-size:14px}
+.trial-history .shortlist>strong{font-size:19px}
+.esiti .recap{margin-top:0}
+@media(max-width:365px){
+  .trial-period{font-size:13px}
+  .trial-sums b,.shortlist .line:nth-child(5){font-size:13px}
+  .trial-counts small{font-size:12px}
+  .trial-numbers{padding-inline:8px}
+}
