@@ -245,7 +245,7 @@ function drawSheet() {
   if (!prediction&&!offer) return add(out,'p','Nessuna stima disponibile sulla vincente.','empty');
   const box=add(out,'section','','panel prediction');
   add(box,'small',boards.trial?.policy?'Stima sportiva prima della correzione':'Vincente del modello');
-  add(box,'h3',prediction?prediction.team+' · '+prediction.chance+'%':offer.title+' · '+percent(offer.probability*100));
+  add(box,'h3',prediction?prediction.team+' · '+percent(prediction.chance):offer.title+' · '+percent(offer.probability*100));
   if (prediction?.score) add(box,'p','Punteggio atteso '+prediction.score);
   if (prediction?.at) add(box,'small','Stima del '+when(prediction.at)+' a Sydney');
   if (g.teams?.length) {
