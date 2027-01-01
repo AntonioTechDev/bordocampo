@@ -254,3 +254,42 @@ summary::-webkit-details-marker{display:none}
 }
 .waiting{margin-top:38px}
 .waiting h3{font-size:18px}
+/* Tabellini NBA */
+.nba-stats{font-variant-numeric:tabular-nums}
+.nba-stats h3{margin:0 6px 12px}
+.nba-stats .panel{margin:0 0 12px;padding:13px}
+.nba-stats details.panel .panel{margin-top:12px;padding-inline:0;border:0}
+.nba-stats p{margin:5px 0 10px;font-size:14px;line-height:1.4}
+.nba-stats .nba-injuries{background:var(--paper)}
+.nba-stats .nba-injuries b{display:block;margin-top:12px}
+.nba-stats .nba-injuries p{margin-bottom:5px}
+.nba-stats table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;margin:10px 0}
+.nba-stats th,.nba-stats td{text-align:right;padding:6px 2px;vertical-align:middle}
+.nba-stats th:first-child{text-align:left}
+.nba-stats thead{color:var(--muted);font-size:13px}
+.nba-stats tbody th{font-weight:620}
+.nba-stats td{font-weight:760}
+.nba-stats tbody tr:nth-child(odd){background:var(--paper)}
+.nba-stats section>table tbody tr:first-child{background:var(--tint);color:var(--accent)}
+.nba-stats summary{display:flex;align-items:center;gap:7px;min-height:44px;padding:7px 0;color:var(--accent);font-weight:760}
+.nba-stats summary:after{content:"＋";margin-left:auto;color:var(--accent)}
+.nba-stats details[open]>summary:after{content:"−"}
+.nba-stats .nba-player{border-top:1px solid var(--line)}
+.nba-stats .nba-player summary{color:var(--ink);font-size:15px}
+.nba-stats .nba-player summary span{flex:none;margin-left:auto;font-size:14px;letter-spacing:-.03em}
+.nba-stats .nba-player summary:after{margin-left:0}
+.nba-stats .nba-player[open]>summary{color:var(--accent)}
+@media(max-width:365px){
+  .nba-stats .panel{padding:10px}
+  .nba-stats .nba-player summary{gap:4px}
+  .nba-stats th,.nba-stats td{padding-inline:1px}
+}
+#leagues{background:#fffcf5b5;border-color:#ffc596;margin-bottom:14px}
+#leagues [aria-pressed=true]{background:var(--ink);color:#fff}
+#tabs:has(button:nth-child(3)){max-width:370px}
+#tabs:has(button:nth-child(3)) button{font-size:clamp(13px,3.8vw,15px)}
+.nba-test{margin-top:14px}
+.nba-test .line,.nba-test summary{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.nba-test p,.nba-test small{font-size:15px;line-height:1.4;margin-top:6px}
+.nba-test summary{min-height:44px;font-weight:750;color:var(--accent)}
+.nba-test .line strong{color:var(--accent);font-size:20px}
