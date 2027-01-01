@@ -5,7 +5,6 @@ const format = (stamp, options) => new Date(stamp).toLocaleString('it-IT', {time
 const time = stamp => format(stamp,{hour:'2-digit',minute:'2-digit'});
 const day = stamp => format(stamp,{day:'numeric',month:'short'});
 const when = stamp => day(stamp)+' · '+time(stamp);
-const short = team => team.replace('South East Melbourne Phoenix','SE Melbourne Phoenix');
 const state = {time_unknown:'Orario da confermare',postponed:'Rinviata',cancelled:'Annullata',unconfirmed:'In attesa di conferma',
   invalid_score:'Risultato da verificare',teams_unknown:'Squadre da confermare'};
 function add(parent,tag,text='',cls='') {
@@ -15,20 +14,8 @@ function add(parent,tag,text='',cls='') {
   parent.append(node);
   return node;
 }
-function deadline(g) {
-  if (state[g.state]) return state[g.state];
-  const start = Date.parse(g.start);
-  if (g.score) return 'Finale · '+g.score.join(' – ');
-  if (start<=Date.now()) return 'In attesa del risultato';
-  const slot = start-Date.now()>86400000 ? 24 : 1;
-  if (start-Date.now()<=3600000) return 'In attesa dei dati prepartita';
-  return 'Prossima verifica · '+when(start-slot*3600000);
-}
 function tone(status) {
   return status==='Presa'?'hit':status==='Persa'?'miss':'wait';
-}
-function rate(record) {
-  return record.rate==null?'—':record.rate.toLocaleString('it-IT')+'%';
 }
 function euros(cents,signed=false) {
   return (cents/100).toLocaleString('it-IT',{style:'currency',currency:'EUR',
@@ -36,27 +23,14 @@ function euros(cents,signed=false) {
 }
 
 // Dates without an offset in the weekly manifest are Sydney calendar days.
-const dateKey = stamp => new Intl.DateTimeFormat('sv-SE',{timeZone:'Australia/Sydney'}).format(new Date(stamp));
+const sydneyDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Australia/Sydney'});
+const dateKey = stamp => sydneyDate.format(new Date(stamp));
 const today = () => dateKey(Date.now());
 const longDay = stamp => format(stamp,{day:'numeric',month:'long'});
-const kickoff = g => (dateKey(g.start)===today()?'Oggi':day(g.start))+' · '+time(g.start);
 const capital = s => s[0].toUpperCase()+s.slice(1);
 const compact = cents => euros(cents).replace(',00','');
-const nameOf = team => nba ? team.split(' ').at(-1) : ({
-  'South East Melbourne Phoenix':'SE Melbourne','Cairns Taipans':'Cairns','Sydney Kings':'Sydney',
-  'Tasmania JackJumpers':'Tasmania','Perth Wildcats':'Perth','Adelaide 36ers':'Adelaide',
-  'Illawarra Hawks':'Illawarra','Brisbane Bullets':'Brisbane'
-})[team] || team;
-const matchName = g => [g.home,g.away].map(t=>nameOf(t).replace('SE Melbourne','Phoenix')).join(' – ');
-const chosen = g => g.picks[g.ticketIndex];
-const pending = g => !g.score && ['scheduled','pregame'].includes(g.state) && Date.parse(g.start)>Date.now();
-const exception = g => !g.score && Boolean(state[g.state]);
-const cardLabel = g => g.score ? (chosen(g)?outcome(chosen(g)):'Finale') :
-  pending(g)?(chosen(g)?'Programmata':(nba&&g.prediction)||g.candidates?.length?'Pronostico':'Da fare'):deadline(g);
-const outcome = p => 'Schedina '+p.status.toLowerCase();
 const color = value => value>0?'gain':value<0?'loss':'';
 const main = $('main');
-let boards, nba=false, data, page='oggi', selected, past=false, markets=false, activeGame, other=false;
 function icon(parent,id) {
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   const use=document.createElementNS(svg.namespaceURI,'use');
@@ -70,11 +44,6 @@ function button(parent,label,cls,action) {
   b.onclick=action;
   return b;
 }
-function gameButton(parent,g,cls) {
-  const b=button(parent,'',cls,()=>openGame(g));
-  b.setAttribute('aria-haspopup','dialog');
-  return b;
-}
 function toggle(parent,options,index,onchange) {
   options.forEach((text,i)=>{
     const b=button(parent,text,'',()=>{
@@ -86,483 +55,210 @@ function toggle(parent,options,index,onchange) {
     b.setAttribute('aria-pressed',String(i===index));
   });
 }
-function heading(box,title,label,route) {
-  const row=add(box,'div','','heading');
-  add(row,'h2',title);
-  const link=button(row,label,'link',()=>go(route));
-  icon(link,'arrow');
-}
-function fraction(record,noun=false) {
-  const {won,lost}=record;
-  if (!won && !lost) return 'Nessun esito';
-  const unit=noun?(won===1?' schedina':' schedine'):'';
-  return won+unit+(won===1?' presa':' prese')+' su '+(won+lost);
-}
-function pendingNote(sim) {
-  return sim.pendingCents?compact(sim.pendingCents)+' in attesa, esclusi dal saldo':'Solo schedine concluse';
-}
-function statusBadge(parent,g) {
-  const planned=pending(g) && chosen(g);
-  const badge=add(parent,'span','','availability');
-  if (pending(g)) {
-    badge.classList.add(planned?'planned':'todo');
-    icon(badge,planned?'calendar':'clock');
-  } else if (g.score) badge.classList.add(tone(chosen(g)?.status));
-  add(badge,'span',cardLabel(g));
-}
-function hero(g) {
-  const b=gameButton(main,g,'hero');
-  const ticket=chosen(g);
-  add(b,'span',g.score?longDay(g.start)+' · Finale':kickoff(g)+' a Sydney');
-  add(b,'strong',matchName(g));
-  const link=add(b,'span',g.score?'Vedi risultato':ticket?'Apri schedina':nba&&g.prediction?'Pronostico':'Apri partita','cta');
-  icon(link,'next');
-  if (pending(g) && !ticket) return statusBadge(b,g);
-  add(b,'span',g.score?g.score.join(' – '):pending(g)&&ticket?
-    (ticket.parts?'Doppia':'Singola')+'  ·  Quota '+ticket.quote:cardLabel(g),'caption');
-}
-function home() {
-  const {games,weekly}=data;
-  const days=Array.from({length:7},(_,i)=>Date.parse(data.start)+86400000*i);
-  if (!days.some(d=>dateKey(d)===selected)) selected=days.some(d=>dateKey(d)===today())?today():data.start;
-  const focus=games.find(g=>pending(g) && dateKey(g.start)===today()) ||
-    games.find(g=>!g.score && !exception(g) && dateKey(g.start)===today()) ||
-    games.find(pending) || games.find(g=>!g.score && !exception(g)) || data.upcoming?.find(pending) ||
-    games.filter(g=>g.score).at(-1);
-  if (focus) hero(focus);
-  const box=add(main,'section','','panel week');
-  heading(box,'Settimana','Tutte le partite','partite');
-  const strip=add(box,'div','','days');
-  for (const stamp of days) {
-    const key=dateKey(stamp);
-    const count=games.filter(g=>dateKey(g.start)===key).length;
-    const b=button(strip,'',count?'dot':'',()=>{
-      selected=key;
-      render();
-      $('.days [aria-pressed=true]').focus({preventScroll:true});
-    });
-    b.setAttribute('aria-pressed',String(selected===key));
-    b.setAttribute('aria-label',longDay(stamp)+' · '+count+(count===1?' partita':' partite'));
-    add(b,'span',key===today()?'Oggi':capital(format(stamp,{weekday:'short'})));
-    add(b,'b',format(stamp,{day:'numeric'}));
-  }
-  const fixtures=games.filter(g=>dateKey(g.start)===selected);
-  if (!fixtures.length) add(box,'p',games.length?'Nessuna partita in questa giornata.':'Nessuna partita in calendario per questa settimana.','empty');
-  for (const g of fixtures) {
-    const row=gameButton(box,g,'fixture');
-    add(row,'b',time(g.start));
-    add(row,'span','','thumb');
-    const info=add(row,'span');
-    add(info,'strong',matchName(g));
-    statusBadge(info,g);
-    icon(row,'arrow');
-  }
-  const summary=add(main,'section','','panel overview');
-  heading(summary,'Bilancio '+(nba?'NBA':'NBL'),'Dettagli','bilancio');
-  const sim=weekly.simulation;
-  add(summary,'strong',euros(sim.netCents,true),'chip '+color(sim.netCents));
-  add(summary,'b',fraction(weekly.tickets,true));
-  add(summary,'small',pendingNote(sim));
-}
-function gamesList() {
-  const upcoming=data.games.filter(g=>!g.score && !exception(g));
-  const changes=data.games.filter(exception);
-  const closed=data.games.filter(g=>g.score).reverse();
-  toggle(add(main,'div','','switch'),['In arrivo  '+upcoming.length,'Concluse  '+closed.length],
-    Number(past),i=>{past=Boolean(i);render();});
-  add(main,'div',day(data.start)+' – '+day(data.end)+'   ·   Orari di Sydney','range');
-  if (past) {
-    if (!closed.length) add(main,'p','Nessuna partita conclusa questa settimana.','empty');
-    results(closed);
-    if (data.recent?.length) {
-      add(main,'h2','Risultati recenti','recent');
-      add(main,'p','Fuori dal bilancio della settimana.');
-      results(data.recent);
-    }
-    return;
-  }
-  if (!upcoming.length) add(main,'p','Nessuna partita in arrivo questa settimana.','empty');
-  posters(upcoming);
-  if (data.upcoming?.length) {
-    add(main,'h2','Prossima settimana','date');
-    add(main,'p','Queste partite conteranno nel prossimo bilancio.');
-    posters(data.upcoming);
-  }
-  if (changes.length) {
-    add(main,'h2','Variazioni e conferme','date');
-    posters(changes);
-  }
-}
-function posters(games) {
-  const grid=add(main,'div','','gallery');
-  games.forEach((g,i)=>{
-    const card=gameButton(grid,g,'poster tile'+(i%4));
-    const badge=add(card,'span','','badge');
-    icon(badge,'clock');
-    add(badge,'span',kickoff(g));
-    add(card,'strong',nameOf(g.home));
-    add(card,'strong',nameOf(g.away));
-    statusBadge(card,g);
-  });
-}
-function results(games) {
-  if (!games.length) return;
-  const grid=add(main,'div','','results');
-  games.forEach((g,i)=>{
-    const b=gameButton(grid,g,'panel finished');
-    const art=add(b,'span','','panorama pic'+(i%2?3:2));
-    const badge=add(art,'span','','badge');
-    icon(badge,'calendar');
-    add(badge,'span',day(g.start)+' · Finale');
-    [g.home,g.away].forEach((team,j)=>{
-      const row=add(b,'span','','score'+(g.score?.[j]>g.score?.[1-j]?' winner':''));
-      add(row,'span',nameOf(team));
-      add(row,'b',g.score?.[j]??'—');
-    });
-    const pick=chosen(g);
-    const status=pick?.status || g.prediction?.status;
-    const bar=add(b,'span','','outcome '+tone(status));
-    if (tone(status)!=='wait') icon(bar,status==='Presa'?'check':'cross');
-    add(bar,'b',pick?status:g.prediction?'Modello · '+status:'Nessuna schedina');
-    if (g.simulation?.stakedCents) add(bar,'strong',euros(g.simulation.netCents,true));
-    b.setAttribute('aria-label',[short(g.home),short(g.away),longDay(g.start),g.score?.join(' a '),
-      pick?outcome(pick):'',bar.querySelector('strong')?.textContent || (!pick?bar.textContent:'')].join(' '));
-  });
-}
-
-function summaryPanel(parent,weekly,byMarket) {
-  const box=add(parent,'section','','panel summary');
-  add(box,'h2',byMarket?'Tutte le previsioni':'Le mie schedine');
-  const stats=byMarket?weekly.all:weekly.tickets;
-  const top=add(box,'div','','performance');
-  const ring=add(top,'div','','ring');
-  ring.style.setProperty('--rate',(stats.rate??0)+'%');
-  add(ring,'b',rate(stats));
-  const numbers=add(top,'div');
-  add(numbers,'strong',fraction(stats));
-  const losses=stats.lost+(stats.lost===1?' persa':' perse');
-  add(numbers,'p',losses+' · '+stats.pending+' in attesa'+
-    (stats.void?' · '+stats.void+(stats.void===1?' annullata':' annullate'):''));
-  if (byMarket) return;
-  const sim=weekly.simulation;
-  for (const [label,value] of [['Saldo netto',sim.netCents],['Puntato',sim.stakedCents],['Incassato',sim.returnedCents]]) {
-    const net=label==='Saldo netto';
-    const row=add(box,'div','',net?'line net':'line');
-    add(row,'span',label);
-    add(row,'strong',euros(value,net),net?color(value):'');
-  }
-  add(box,'p',pendingNote(sim),'notice');
-}
-function report() {
-  toggle(add(main,'div','','switch'),['Schedine','Per tipo di giocata'],Number(markets),
-    i=>{markets=Boolean(i);render();});
-  const summary=data.weekly;
-  add(main,'h2',longDay(data.start)+' – '+longDay(data.end),'period');
-  add(main,'p',markets?'Percentuali sulle sole previsioni concluse':compact(summary.simulation.unitCents)+' simulati per schedina');
-  summaryPanel(main,summary,markets);
-  const box=add(main,'section','','panel breakdown');
-  add(box,'h2',markets?'Risultati per tipo':'Ultimi risultati');
-  if (markets) {
-    const rows=Object.entries(summary.markets);
-    if (!rows.length) add(box,'p','Le giocate compariranno dopo la prima scelta prepartita.');
-    const types=add(box,'div');
-    add(box,'p','Qui contano anche le singole. Il saldo include solo le mie schedine.','notice');
-    let waiting;
-    for (const [label,stats] of rows) {
-      if (stats.rate===null && !waiting) {
-        waiting=add(box,'div','','waiting');
-        add(waiting,'h3','Senza esiti validi');
-      }
-      const details=add(stats.rate===null?waiting:types,'details');
-      const row=add(details,'summary','','market');
-      add(row,'span',label==='Totale'?'Totale punti':label);
-      add(row,'strong',stats.rate===null?stats.pending?'In attesa':'Annullata':stats.won+' su '+(stats.won+stats.lost));
-      add(row,'span',rate(stats));
-      add(details,'p','Prese '+stats.won+' · Perse '+stats.lost+' · In attesa '+stats.pending+' · Annullate '+stats.void);
-    }
-  } else {
-    const settled=data.games.filter(g=>g.simulation?.stakedCents).reverse();
-    if (!settled.length) add(box,'p','Nessuna schedina conclusa per ora.');
-    for (const g of settled) {
-      const b=gameButton(box,g,'result');
-      add(b,'span',matchName(g));
-      add(b,'strong',euros(g.simulation.netCents,true),color(g.simulation.netCents));
-      icon(b,'arrow');
-    }
-  }
-}
-function balance(picks) {
-  // A double can include the same selections. Never add it to the singles.
-  const singles=picks.filter(p=>['Vincente','Totale','Handicap','Giocatore'].includes(p.market));
-  const count=status=>singles.filter(p=>p.status===status).length;
-  const won=count('Presa'), settled=won+count('Persa');
-  const parts=[settled ? 'Singole prese '+won+' su '+settled : 'Singole'];
-  if (count('In attesa')) parts.push(count('In attesa')+' in attesa');
-  if (count('Annullata')) parts.push(count('Annullata')+(count('Annullata')===1?' annullata':' annullate'));
-  const periods=picks.filter(p=>['Primo quarto','Primo tempo'].includes(p.market));
-  if (periods.length) {
-    const graded=periods.filter(p=>['Presa','Persa'].includes(p.status));
-    parts.push(graded.length?'Parziali presi '+graded.filter(p=>p.status==='Presa').length+' su '+graded.length:'Parziali in attesa');
-  }
-  for(const p of picks.filter(p=>p.market==='Doppia')) parts.push('Doppia '+p.status.toLowerCase());
-  return parts.join(' · ');
-}
-function forecast(out,p) {
-  const box=add(out,'div','','forecast '+tone(p.status));
-  add(box,'div','Vincente del modello','eyebrow');
-  add(box,'strong',short(p.team)+' · '+p.chance+'%');
-  if (p.team!=='Equilibrio') add(box,'b',p.status);
-  add(box,'small','Punteggio previsto '+p.score+' · '+when(p.at));
-}
-function prices(out,g,market) {
-  const rows=g.prices.filter(p=>p.market===market);
+function prices(out,offers,market) {
+  const rows=offers.filter(p=>p.market===market);
   if (!rows.length) return;
   const details=add(out,'details','',market==='Vincente'?'more':'');
   const label=add(details,'summary',market);
   add(label,'small',rows.length+(rows.length===1?' quota':' quote'));
   for (const p of rows) {
     const box=add(details,'div','','price');
-    add(box,'small',p.book+' · '+when(p.at),'muted');
+    add(box,'small',[p.book,p.at&&when(p.at)].filter(Boolean).join(' · '));
     add(box,'p',p.text);
   }
 }
-function analysis(out,g) {
-  if (!g.picks.length && !g.prediction) return;
-  const details=add(out,'details','','analysis');
-  add(details,'summary','Statistiche e orari delle scelte');
-  if (g.prediction) {
-    const model=add(details,'div','','price');
-    const p=g.prediction;
-    add(model,'small','Previsione · '+when(p.at),'muted');
-    add(model,'b',p.team+' · '+p.chance+'%');
-    add(model,'p','Punteggio atteso '+p.score+'. Quota teorica '+p.fair+'.');
-  }
-  for(const p of g.picks) {
-    const box=add(details,'div','','price');
-    add(box,'small',p.market+' · '+p.book+' · '+when(p.at),'muted');
-    add(box,'b',p.title+' · '+p.quote);
-    add(box,'p',p.why);
-  }
+const percent=x=>x.toLocaleString('it-IT',{maximumFractionDigits:1})+'%';
+const competitions={nbl:'NBL Australia',nba:'NBA',seriea:'Serie A',epl:'Premier League',liga:'La Liga',bundesliga:'Bundesliga',ligue1:'Ligue 1'};
+const tournament=key=>key==='nbl'?boards:key==='nba'?boards.nba:boards.football?.[key];
+const nextDay=(dayKey,step)=>new Date(Date.parse(dayKey)+step*86400000).toISOString().slice(0,10);
+let boards, page='top', dayOffset=0, past=false, activeGame, data, other=0, filter='';
+function navigate(target) {
+  if (location.hash==='#'+target) selectRoute();
+  else location.hash=target;
 }
+function selectRoute() {
+  if (dialog.open) dialog.close();
+  const route=location.hash.slice(1);
+  filter=Object.hasOwn(competitions,route)?route:'';
+  page=filter||['partite','campionati'].includes(route)?'partite':route==='esiti'?'esiti':'top';
+  dayOffset=defaultDay();
+  past=false;
+  render();
+  window.scrollTo(0,0);
+  $('h1').focus({preventScroll:true});
+}
+function render() {
+  document.body.className=page;
+  const title={top:'Top 10',partite:'Partite',esiti:'Bilancio'}[page];
+  $('h1').textContent=title;
+  document.title='Bordocampo · '+title;
+  const bar=$('nav');
+  bar.replaceChildren();
+  for (const [key,symbol,label] of [['top','star','Top 10'],['partite','calendar','Partite'],['esiti','chart','Bilancio']]) {
+    const b=button(bar,'','',()=>navigate(key));
+    b.dataset.page=key;
+    icon(b,symbol);
+    add(b,'span',label);
+    if(key===page) b.setAttribute('aria-current','page');
+  }
+  bar.hidden=false;
+  main.replaceChildren();
+  if (page==='top') dailyHome();
+  if (page==='partite') calendar();
+  if (page==='esiti') dailyBalance();
+  $('#stamp').textContent=boards.published?'Aggiornato il '+when(boards.published)+' a Sydney':'Orari di Sydney';
+  $('.tag').disabled=false;
+}
+$('.tag').onclick=dailyInfo;
+$('.logo').onclick=()=>navigate('top');
+$('.close').onclick=()=>dialog.close();
+dialog.onclick=e=>{if(e.target===dialog) dialog.close();};
 
-function selection(p) {
-  if (p.market==='Vincente') return nameOf(p.title)+' vincente';
-  if (['Primo quarto','Primo tempo'].includes(p.market)) return nameOf(p.title)+' in vantaggio';
-  if (!p.target) return short(p.title);
-  if (!p.player) return p.target;
-  const surname=p.player.split(' ').at(-1);
-  return surname+' · '+p.target.replaceAll(' + ',' e ');
+function fixtures(code) {
+  const league=tournament(code);
+  const games=[...(league?.recent||[]),...(league?.games||[]),...(league?.upcoming||[])];
+  return games.filter(g=>Number.isFinite(Date.parse(g?.start))).map(g=>({...g,league:code}));
 }
-function leg(box,p,i) {
-  const resolved=tone(p.status)!=='wait';
-  const row=add(box,'div','','leg '+tone(p.status));
-  const mark=add(row,'span',resolved?'':i+1,'mark');
-  if (resolved) icon(mark,p.status==='Presa'?'check':'cross');
-  const copy=add(row,'div');
-  add(copy,'strong',selection(p));
-  if (resolved) {
-    mark.setAttribute('role','img');
-    mark.setAttribute('aria-label',p.status);
-    add(copy,'p',p.actual?(p.player?'Risultato · ':p.target?'Le squadre hanno segnato ':'')+p.actual.replaceAll(' + ',' e '):p.status);
-  } else {
-    const reason=p.status==='Annullata'?(p.actual||p.status):p.sample||p.reason||p.brief;
-    add(copy,'p',nba?reason.replace(/(\d)\.(\d)/g,'$1,$2'):reason);
-  }
-}
-function measure(out,label,value,cls='') {
-  const col=add(out,'div');
-  add(col,'small',label);
-  add(col,'strong',value,cls);
-}
-function ticket(out,g,pick) {
-  const box=add(out,'section','','panel ticket');
-  const pic=pick.status==='Presa'?2:pick.status==='Persa'?1:0;
-  add(box,'div','','panorama pic'+pic);
-  const title=pick.status!=='In attesa'||g.score?outcome(pick):
-    pick.parts?'Devono riuscire entrambe':pick.market;
-  add(box,'h3',title);
-  (pick.parts||[pick]).forEach((p,i)=>leg(box,p,i));
-  const block=add(box,'div','','price-block');
-  const numbers=add(block,'div','','pair');
-  measure(numbers,'Quota',pick.quote);
-  measure(numbers,pick.source,pick.chance.replace(',0%','%'));
-  if (pick.source==='Probabilità implicita') add(block,'p','Dalla quota del bookmaker, margine incluso.');
-  if (pick.market==='Giocatore') add(block,'p','Stima indicativa, valida se gioca.');
-  const sim=g.simulation;
-  if (!sim) return;
-  if (sim.pendingCents) {
-    add(box,'h4','Con '+compact(sim.unitCents)+' simulati');
-    const pair=add(box,'div','','pair net');
-    const win=Math.round(sim.unitCents*(Number(pick.quote.replace(',','.'))-1));
-    measure(pair,'Se la prendi',euros(win,true),'gain');
-    measure(pair,'Se la perdi',euros(-sim.unitCents),'loss');
-  } else if (sim.stakedCents) {
-    add(box,'h4','Saldo simulato');
-    const pair=add(box,'div','','pair net');
-    measure(pair,'Puntata',euros(sim.stakedCents));
-    measure(pair,'Netto',euros(sim.netCents,true),color(sim.netCents));
-  } else add(box,'h4','Nessun effetto sul saldo');
-  const notes=add(out,'div','','notes');
-  add(notes,'b',pick.book+' · Quota prepartita · '+when(pick.at));
-  if (sim.stakedCents) add(notes,'p','Incassato '+euros(sim.returnedCents));
-  if (pick.joint) {
-    add(notes,'strong','Storico della doppia · '+pick.joint.hits+' su '+pick.joint.n);
-    add(notes,'p','Gare del giocatore in cui si sono verificate entrambe le condizioni. Il campione è piccolo.');
-  }
-  if (pick.parts || g.score) {
-    const more=add(notes,'details');
-    add(more,'summary','Perché questa scelta');
-    for (const p of pick.parts||[pick]) {
-      add(more,'b',p.title);
-      add(more,'p',p.reason||p.brief);
+function calendar() {
+  const select=add(main,'select');
+  select.id='league-filter';
+  select.setAttribute('aria-label','Filtra per campionato');
+  add(select,'option','Tutti i campionati').value='';
+  for (const [code,name] of Object.entries(competitions)) add(select,'option',name).value=code;
+  select.value=filter;
+  select.onchange=()=>navigate(select.value||'partite');
+  const games=(filter?[filter]:Object.keys(competitions)).flatMap(fixtures)
+    .sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
+  const future=games.filter(g=>!g.score);
+  const finished=games.filter(g=>g.score).reverse();
+  toggle(add(main,'div','','switch day-choice'),['In arrivo '+future.length,'Concluse '+finished.length],
+    Number(past),i=>{past=!!i;render();});
+  const list=past?finished:future;
+  if (!list.length) add(main,'p',past?'Nessun risultato disponibile.':'Nessuna partita in arrivo.','empty');
+  let key;
+  for (const g of list) {
+    if (dateKey(g.start)!==key) {
+      key=dateKey(g.start);
+      add(main,'h2',capital(format(g.start,{weekday:'long',day:'numeric',month:'short'}))+' · Sydney','date');
     }
+    const b=button(main,'','panel fixture',()=>openGame(g));
+    b.dataset.league=g.league;
+    b.setAttribute('aria-haspopup','dialog');
+    add(b,'b',g.score?g.score.join(' – '):time(g.start));
+    const text=add(b,'span');
+    add(text,'small',competitions[g.league]+' · '+(g.score?'Finale':state[g.state]||
+      (Date.parse(g.start)<=Date.now()?'Risultato in attesa':'In programma')));
+    add(text,'strong',g.home+' – '+g.away);
+    icon(b,'arrow');
   }
 }
-function alternatives(out,g) {
-  const others=g.picks.filter((p,i)=>i!==g.ticketIndex);
-  if (!others.length) {
-    add(out,'p','Nessun’altra scelta registrata per questa partita.','empty');
-    return;
-  }
-  const box=add(out,'section','','panel alternatives');
-  const head=add(box,'div','','heading');
-  add(head,'h3','Altre previsioni');
-  add(head,'span','Quota');
-  for (const p of others) {
-    const more=add(box,'details');
-    const row=add(more,'summary');
-    const copy=add(row,'span');
-    const title=p.player?capital(p.stat)+' di '+p.player:p.market==='Totale'?'Totale partita':p.market;
-    add(copy,'small',title);
-    add(copy,'strong',p.market==='Vincente'?nameOf(p.title):p.player?p.target:selection(p).replace(' totali',''));
-    if (g.score) add(copy,'small',p.status+(p.actual?' · '+p.actual:''),tone(p.status));
-    add(row,'b',p.quote);
-    add(more,'p',p.book+' · '+when(p.at)+' · '+p.title);
-    add(more,'p',p.brief);
-    add(more,'p',p.source+' · '+p.chance);
-  }
-  const note=add(box,'div','','notice');
-  icon(note,'info');
-  add(note,'span','Queste scelte non incidono sul saldo simulato.');
+function selectedPick(g) {
+  return trialRows(boards.daily?.[dateKey(g.start)],trialRules()).find(p=>
+    p.league===g.league&&p.home===g.home&&p.away===g.away&&Date.parse(p.start)===Date.parse(g.start));
+}
+function originalMarket(p) {
+  if(p.market==='Entrambe segnano') return 'Entrambe segnano · '+(p.title===p.market?'Sì':'No');
+  if(p.market==='1X2') return 'Esito finale · '+(p.title===p.home?'1':p.title===p.away?'2':'X');
+  return p.market+(p.title&&p.title!==p.market?' · '+p.title:'');
+}
+function openGame(g) {
+  data=tournament(g.league);
+  activeGame=g;
+  other=!selectedPick(g)&&g.score&&!g.prediction&&!g.model&&g.league!=='nbl'?2:0;
+  dialog.classList.remove('simulation');
+  $('#tabs').hidden=false;
+  $('#match').textContent=g.home+' – '+g.away;
+  $('#when').textContent=competitions[g.league]+' · '+(g.score?day(g.start)+' · Finale '+g.score.join(' – '):when(g.start)+' a Sydney');
+  drawSheet();
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop=0;
+  $('#match').focus({preventScroll:true});
 }
 function drawSheet() {
   const g=activeGame;
-  $('#match').textContent=matchName(g);
-  $('#when').textContent=g.score?longDay(g.start)+' · Finale '+g.score.join(' – '):kickoff(g)+' a Sydney';
   const tabs=$('#tabs');
   tabs.replaceChildren();
-  const labels=soccer?['Pronostico','Quote','Statistiche']:nba?[chosen(g)?'Schedina':'Pronostico','Quote','Statistiche']:['Schedina','Altre previsioni'];
-  toggle(tabs,labels,Number(other),i=>{
+  toggle(tabs,['Pronostico','Quote','Statistiche'],other,i=>{
     other=i;
     drawSheet();
     dialog.scrollTop=0;
   });
   const out=$('#detail');
   out.replaceChildren();
-  if (soccer) return footballDetails(out,g);
-  if (nba) return nbaDetails(out,g);
-  if (other) alternatives(out,g);
-  else if (chosen(g)) ticket(out,g,chosen(g));
-  else {
-    const box=add(out,'section','','panel unpriced');
-    add(box,'h3',g.candidates?.length?'Vincente del modello':pending(g)?'Schedina da preparare':'Nessuna schedina registrata');
-    if (g.candidates?.length) {
-      const offer=g.candidates[0];
-      add(box,'p',offer.title+' · '+percent(offer.probability*100)+' · '+offer.book+' '+numQuote(offer.price));
-      add(box,'small','Quota del '+when(offer.at)+' · La selezione è nella Top 10 solo se supera entrambi i criteri.');
+  if (other===0) {
+    const pick=selectedPick(g);
+    if (pick) {
+      const current=add(out,'section','','selected-pick');
+      add(current,'b','Singola Top 10 · '+pick.status);
+      add(current,'h3',actionTitle(pick));
+      add(current,'small',originalMarket(pick));
+      add(current,'p','Quota '+numQuote(pick.price)+' · Stima '+percent(100*pick.probability)+' · '+(pick.book||''));
+      if (pick.reason) add(current,'p',pick.reason.replace(/(\d)\.(\d)/g,'$1,$2'));
+    } else add(out,'p','Questa partita non è nella Top 10.','selection-note');
+  }
+  if (!['nba','nbl'].includes(g.league)) return footballDetails(out,g);
+  if (other===2&&g.league==='nba') return nbaStats(out,g);
+  if (other===1) {
+    const offers=[...(g.prices||[])];
+    const selected=selectedPick(g);
+    if (selected) {
+      const note=add(out,'section','','selected-pick');
+      add(note,'b','Singola Top 10 · '+selected.market);
+      add(note,'h3',selected.title+' · '+numQuote(selected.price));
+      add(note,'small',[selected.book,selected.at&&when(selected.at)].filter(Boolean).join(' · '));
     }
-    if (!g.score) add(box,'p',deadline(g));
-    if (pending(g)&&!g.candidates?.length) add(box,'p','Qui vedrai la scelta se saranno disponibili quote e dati verificati prima della gara.');
-    if (g.prediction) add(box,'p','Previsione prepartita · Fuori schedina');
+    for (const p of g.candidates||[]) {
+      if (!Number.isFinite(p.price)) continue;
+      const price=numQuote(p.price);
+      if (selected&&selected.market===p.market&&selected.book===p.book&&selected.title===p.title&&selected.price===p.price) continue;
+      if (offers.some(q=>q.market===p.market&&q.book===p.book&&q.text?.includes(price)&&
+          (q.text.includes(p.title)||q.line===p.line&&p.line!=null))) continue;
+      offers.push({...p,text:p.title+' · '+price});
+    }
+    for(const market of new Set(offers.map(p=>p.market))) prices(out,offers,market);
+    if (!out.childElementCount) add(out,'p','Nessuna quota disponibile.','empty');
+    return;
   }
-  if (g.score && g.picks.length) add(out,'p',balance(g.picks),'recap');
-  if (g.prediction) forecast(out,g.prediction);
-  if (chosen(g) && !pending(g) && !g.score) add(out,'p',deadline(g)+' · Quote prepartita','recap');
-  if (g.updated) add(out,'p','Dati aggiornati il '+when(g.updated)+' a Sydney','recap');
-  for (const market of ['Primo quarto','Primo tempo','Vincente']) prices(out,g,market);
-  analysis(out,g);
-  add(out,'p',short(g.home)+' – '+short(g.away)+' · '+when(g.start)+' a Sydney · Simulazione senza denaro','recap');
-}
-function openSimulation() {
-  if (!league || soccer || !data) return dailyInfo();
-  const {weekly,start,end}=data;
-  dialog.classList.add('simulation');
-  $('#match').textContent='Simulazione';
-  $('#when').textContent=(nba?'NBA':'NBL')+' · '+longDay(start)+' – '+longDay(end);
-  $('#tabs').hidden=true;
-  const out=$('#detail');
-  out.replaceChildren();
-  add(out,'p',compact(weekly.simulation.unitCents)+' virtuali per schedina. Nessuna puntata reale.','notice');
-  summaryPanel(out,weekly,false);
-  const rules=add(out,'div','','rules');
-  add(rules,'h3','Come si calcola il saldo');
-  add(rules,'p','Questa prova di campionato ha un bilancio separato dalla Top 10.');
-  add(rules,'p','Per ogni partita conta solo la schedina in evidenza. Se è una doppia, devono riuscire entrambe le scelte.');
-  add(rules,'p','Dagli incassi, che includono la puntata, sottraiamo le puntate delle schedine concluse. Le altre previsioni e le annullate non incidono sul saldo.');
-  const link=button(out,'Apri bilancio','cta',()=>{
-    dialog.close();
-    go('bilancio');
-  });
-  icon(link,'next');
-  dialog.showModal();
-  dialog.scrollTop=0;
-}
-$('.tag').onclick=openSimulation;
-function openGame(g) {
-  dialog.classList.remove('simulation');
-  $('#tabs').hidden=false;
-  activeGame=g;
-  other=nba && g.score && !g.prediction?2:0;
-  drawSheet();
-  dialog.showModal();
-  dialog.scrollTop=0;
-}
-$('.close').onclick=()=>dialog.close();
-dialog.onclick=e=>{if(e.target===dialog) dialog.close();};
-dialog.onclose=()=>{if (!dialog.open) activeGame=null;};
-
-$('.logo').onclick=()=>navigate('top');
-function go(route) {
-  page=route;
-  if (page==='partite') past=data.games.length>0 && data.games.every(g=>g.score);
-  if (page==='bilancio') markets=false;
-  render();
-  window.scrollTo(0,0);
-  $('h1').focus({preventScroll:true});
-}
-function render() {
-  document.body.className=page+(soccer?' soccer':'');
-  $('h1').textContent=competitions[league]&&['oggi','calendario'].includes(page)?competitions[league]:
-    ({top:'Bordocampo',esiti:'Bilancio',campionati:'Campionati'})[page]||capital(page);
-  navBar();
-  main.replaceChildren();
-  if (!data) add(main,'p','Dati del campionato non ancora disponibili.','empty');
-  else if (page==='top') dailyHome();
-  else if (page==='campionati') allCompetitions();
-  else if (page==='esiti') dailyBalance();
-  else if (page==='calendario') soccerCalendar();
-  else if (page==='oggi') home();
-  else if (page==='partite') gamesList();
-  else if (page==='bilancio') {
-    report();
-    if (nba) nbaTest();
+  const prediction=g.prediction;
+  if (other===2) {
+    for (const pick of (g.picks||[]).filter(p=>p.market!=='Doppia')) {
+      const row=add(out,'div','','price');
+      add(row,'b',pick.market+' · '+pick.title);
+      add(row,'p',pick.why||pick.reason||pick.brief);
+      if (pick.actual) add(row,'small','Risultato · '+pick.actual);
+      add(row,'small',[pick.book,pick.quote&&'Quota '+pick.quote,pick.at&&when(pick.at)].filter(Boolean).join(' · '));
+    }
+    if(!out.childElementCount) add(out,'p','Statistiche non disponibili per questa partita.','empty');
+    return;
   }
-  $('#stamp').textContent=!(data?.published||boards.published)?'':(nba&&data?'NBA · '+data.boxes+' tabellini su '+data.finals+' · ':'')+'Aggiornato il '+when(data?.published||boards.published)+' a Sydney';
-  $('.tag').disabled=false;
+  const offer=g.candidates?.find(p=>p.market==='Vincente'&&(!prediction||p.title===prediction.team));
+  if (!prediction&&!offer) return add(out,'p','Nessuna stima disponibile sulla vincente.','empty');
+  const box=add(out,'section','','panel prediction');
+  add(box,'small','Vincente del modello');
+  add(box,'h3',prediction?prediction.team+' · '+prediction.chance+'%':offer.title+' · '+percent(offer.probability*100));
+  if (prediction?.score) add(box,'p','Punteggio atteso '+prediction.score);
+  if (prediction?.at) add(box,'small','Stima del '+when(prediction.at)+' a Sydney');
+  if (g.teams?.length) {
+    add(box,'p','Vittorie nelle ultime cinque gare prima della partita');
+    g.teams.forEach((team,i)=>{
+      const row=add(box,'div','','line');
+      add(row,'b',i?g.away:g.home);
+      add(row,'strong',team.last5+' su 5');
+    });
+  }
+  if (offer?.reason) add(box,'p',offer.reason);
 }
 async function load() {
   const response=await fetch('week.json?v='+Date.now(),{cache:'no-store',credentials:'same-origin'});
   if(!response.ok) throw Error();
   boards=await response.json();
-  selectLeague();
-  window.addEventListener('hashchange',selectLeague);
+  selectRoute();
+  window.addEventListener('hashchange',selectRoute);
   // Only refresh local time labels. Reloading is the sole network refresh.
   let current=today();
   function refresh() {
-    if (current!==today()) {
-      if (selected===current) selected=today();
-      current=today();
-    }
+    if (current!==today()) dayOffset=defaultDay();
+    current=today();
     if (dialog.open) {
       dialog.addEventListener('close',render,{once:true});
     } else render();
@@ -683,72 +379,6 @@ function nbaStats(out,g) {
   sheet(box,season,false);
 }
 
-const percent=x=>x.toLocaleString('it-IT',{maximumFractionDigits:1})+'%';
-const competitions={nbl:'NBL Australia',nba:'NBA',seriea:'Serie A',epl:'Premier League',liga:'La Liga',bundesliga:'Bundesliga',ligue1:'Ligue 1'};
-const nations={nbl:'Australia',nba:'Stati Uniti',seriea:'Italia',epl:'Inghilterra',liga:'Spagna',bundesliga:'Germania',ligue1:'Francia'};
-const tournament=key=>key==='nbl'?boards:key==='nba'?boards.nba:boards.football?.[key];
-const nextDay=(dayKey,step)=>new Date(Date.parse(dayKey)+step*86400000).toISOString().slice(0,10);
-let league='',soccer=false,dayOffset=0;
-function navigate(target) {
-  if (location.hash==='#'+target) selectLeague();
-  else location.hash=target;
-}
-function selectLeague() {
-  if (dialog.open) dialog.close();
-  const route=location.hash.slice(1);
-  league=Object.hasOwn(competitions,route)?route:'';
-  nba=league==='nba';
-  soccer=Boolean(league&&!nba&&league!=='nbl');
-  data=league?tournament(league):boards;
-  selected=undefined;
-  past=false;
-  dayOffset=0;
-  document.title='Bordocampo · '+(competitions[league]||'Top 10');
-  const selector=$('#leagues');
-  selector.hidden=!league;
-  selector.replaceChildren();
-  if (league) {
-    const back=button(selector,'','back',()=>navigate('campionati'));
-    icon(back,'arrow');
-    add(back,'span','Campionati');
-    const top=button(selector,'Top 10','link',()=>navigate('top'));
-    icon(top,'next');
-  }
-  go(league?(soccer?'calendario':'oggi'):['campionati','esiti'].includes(route)?route:'top');
-}
-function navBar() {
-  const links=league&&!soccer&&data?[['oggi','home','Oggi'],['partite','calendar','Partite'],['bilancio','chart','Bilancio']]:
-    [['top','star','Top 10'],['campionati','calendar','Campionati'],['esiti','chart','Bilancio']];
-  const bar=$('nav');
-  bar.replaceChildren();
-  for (const [key,symbol,title] of links) {
-    const b=button(bar,'','',()=>league&&!soccer&&data?go(key):navigate(key));
-    b.dataset.page=key;
-    icon(b,symbol);
-    add(b,'span',title);
-    if (key===page || (key==='campionati'&&soccer)) b.setAttribute('aria-current','page');
-  }
-  bar.hidden=false;
-}
-function allCompetitions() {
-  for (const [heading,keys] of [['Basket',['nbl','nba']],['Calcio',['seriea','epl','liga','bundesliga','ligue1']]]) {
-    add(main,'h2',heading,'sport-title');
-    const list=add(main,'div','','panel leagues-list');
-    for (const key of keys) {
-      const current=tournament(key);
-      const b=button(list,'','comp',()=>navigate(key));
-      const badge=add(b,'span','','crest '+key);
-      icon(badge,heading==='Calcio'?'pitch':'ball');
-      const labels=add(b,'span');
-      add(labels,'b',competitions[key]);
-      add(labels,'small',nations[key]);
-      const first=current?.games?.find(pending);
-      add(b,'small',!current?'Dati in attesa':first?kickoff(first):'Nessuna in arrivo');
-      icon(b,'arrow');
-    }
-  }
-  add(main,'p','Prossima partita per campionato · Orari di Sydney','recap');
-}
 function infoSheet(title,subtitle) {
   dialog.classList.add('simulation');
   $('#match').textContent=title;
@@ -761,7 +391,6 @@ function infoSheet(title,subtitle) {
   return out;
 }
 const numQuote=v=>v.toFixed(2).replace('.',',');
-const tierNames={main:'Principali',extra:'Altre occasioni'};
 function trialRules() {
   const t=boards.trial||{};
   return {
@@ -772,48 +401,60 @@ function trialRules() {
 function trialPeriod(t) {
   return day(t.start)+' – '+longDay(t.end)+' '+t.end.slice(0,4);
 }
-function tierLabel(t,tier) {
-  return tier==='main'?'Quota ≥ '+numQuote(t.main):'Quota da '+numQuote(t.extra)+' a meno di '+numQuote(t.main);
-}
 function dailyInfo() {
   const t=trialRules();
-  const out=infoSheet('Criteri della Top 10',trialPeriod(t)+' · Sydney');
+  const out=infoSheet('Come funziona la Top 10',trialPeriod(t)+' · Sydney');
   const rules=add(out,'div','','rules trial-rules');
-  add(rules,'h3','Una scelta per partita');
-  add(rules,'p','Massimo 10 scelte al giorno tra tutti i campionati. Servono una quota prepartita verificata e una probabilità stimata di almeno il '+percent(100*t.probability)+'.');
-  for (const tier of Object.keys(tierNames)) {
-    const row=add(rules,'div','','trial-band');
-    add(row,'b',tierNames[tier]);
-    add(row,'small',tierLabel(t,tier));
-  }
-  add(rules,'p','Le principali hanno la precedenza. In ogni gruppo ordiniamo per probabilità, poi per quota. La lista può cambiare fino al via. Le scelte già iniziate conservano il posto.');
-  add(rules,'h3','Due bilanci separati');
-  add(rules,'p',compact(t.stake)+' virtuali per scelta durante i 30 giorni di prova. Domani resta in anteprima. Le scelte in attesa e annullate sono escluse dal calcolo.');
-  add(rules,'p','Il saldo è l’incasso meno il puntato sulle scelte concluse. Il ROI indica il saldo in percentuale sul puntato. Le simulazioni NBA e NBL restano separate.');
+  add(rules,'h3','Una singola per partita');
+  add(rules,'p','Al massimo 10 scelte al giorno tra calcio e basket. Servono una quota prepartita verificata di almeno '+numQuote(t.extra)+' e una probabilità stimata di almeno il '+percent(100*t.probability)+'.');
+  add(rules,'p','Hanno la precedenza le quote da '+numQuote(t.main)+' in su. Poi contano la probabilità stimata e, a parità di stima, la quota. Prima del via la lista può cambiare.');
+  add(rules,'h3','Un unico bilancio');
+  add(rules,'p',compact(t.stake)+' virtuali per singola per 30 giorni. Gli incassi includono la puntata. Dal totale incassato sottraiamo le puntate delle singole concluse. Le annullate e le scelte in attesa sono escluse.');
+  add(rules,'p','Il ROI misura il saldo netto in percentuale sul puntato. Le scelte di domani sono in anteprima.');
   const more=add(rules,'details','','trial-more');
   add(more,'summary','Come stimiamo le probabilità');
-  add(more,'p','Nel calcio il modello di Poisson considera gol fatti e subiti, avversario e fattore campo. Nel basket contano punti fatti e subiti, avversari e campo. I dati dei singoli calciatori sono informativi.');
-  add(more,'p','Le stime possono sbagliare. Le quote teoriche e le probabilità ricavate dalla sola quota non valgono per la selezione.');
+  add(more,'p','Nel calcio il modello di Poisson considera gol fatti e subiti, avversario e fattore campo. Nel basket contano attacco, difesa, avversari e campo. Le stime possono sbagliare.');
   const link=button(out,'Apri bilancio','cta',()=>{dialog.close();navigate('esiti');});
   icon(link,'next');
 }
 function trialRows(slate,t) {
-  const source=Array.isArray(slate?.rows)?slate.rows:[];
-  const rows=[],seen=new Set();
-  for (const tier of Object.keys(tierNames)) {
-    for (const p of source) {
-      if (!p || !Number.isFinite(p.price) || !Number.isFinite(p.probability) ||
-          p.probability<t.probability || p.probability>1 || p.price<t.extra) continue;
-      const band=p.tier;
-      if (band!==tier || (p.price>=t.main)!==(tier==='main')) continue;
-      const id=[p.league,p.home,p.away,p.start].join('|');
-      if (seen.has(id)) continue;
-      seen.add(id);
-      rows.push({...p,tier,status:p.status||'In attesa',market:p.market||'Altro'});
-      if(rows.length===10) return rows;
-    }
+  // The published order includes the priority rule and any locked selections.
+  const seen=new Set(),rows=[];
+  for(const p of Array.isArray(slate?.rows)?slate.rows:[]) {
+    if (!Number.isFinite(p?.price)||p.price<t.extra||!Number.isFinite(p.probability)||
+        p.probability<t.probability||p.probability>1) continue;
+    const id=[p.league,p.home,p.away,p.start].join('|');
+    if(seen.has(id)) continue;
+    seen.add(id);
+    rows.push({...p,status:p.status||'In attesa',market:p.market||'Altro'});
+    if (rows.length===10) break;
   }
   return rows;
+}
+function actionTitle(p) {
+  const text=p.title||p.market;
+  if (text==='Pareggio'||text==='X') return 'Pareggio';
+  if (text===p.home||text===p.away) return 'Vince '+text;
+  if (p.market==='1X2'&&['1','2'].includes(text)) return 'Vince '+(text==='1'?p.home:p.away);
+  const player=/^(.+?) · (Over|Under) (\d+)[.,]5 (.+)$/i.exec(text);
+  if (player) {
+    const over=player[2].toLowerCase()==='over';
+    return player[1]+' · '+(over?'Almeno ':'Al massimo ')+(Number(player[3])+Number(over))+' '+player[4];
+  }
+  const handicap=/^(.+) ([-+])(\d+)[.,]5$/.exec(text);
+  if(p.market==='Handicap'&&handicap) {
+    const limit=Number(handicap[3]);
+    const team=handicap[1];
+    if(!limit) return 'Vince '+team;
+    return handicap[2]==='+'?team+' vince o perde al massimo di '+limit+(limit===1?' punto':' punti'):
+      team+' vince di almeno '+(limit+1)+' punti';
+  }
+  const total=/^(Over|Under|Sopra|Sotto) (\d+)[.,]5 (gol|punti)(?: totali)?$/i.exec(text);
+  if (total) {
+    const over=['over','sopra'].includes(total[1].toLowerCase());
+    return (over?'Almeno ':'Al massimo ')+(Number(total[2])+Number(over))+' '+total[3]+' in totale';
+  }
+  return text;
 }
 function selectionRow(parent,p,index,key) {
   const t=trialRules();
@@ -822,15 +463,17 @@ function selectionRow(parent,p,index,key) {
   const title=competitions[p.league]||p.league||'Partita';
   const fixture=[p.home,p.away].filter(Boolean).join(' – ');
   const quote=(p.book||'Quota')+(p.at?' · '+when(p.at):'');
+  const reason=(p.reason||'Motivazione non disponibile.').replace(/(\d)\.(\d)/g,'$1,$2');
+  const action=actionTitle(p);
   const b=button(parent,'','panel shortlist',()=>{
     const out=infoSheet(fixture,title+' · '+stamp+' a Sydney');
-    const card=add(out,'div','','panel nba-test trial-detail');
-    add(card,'small',tierNames[p.tier]+' · '+p.market);
-    add(card,'h3',p.title);
-    if(p.reason) add(card,'p',p.reason.replace(/(\d)\.(\d)/g,'$1,$2'));
+    const card=add(out,'div','','panel prediction trial-detail');
+    add(card,'small',originalMarket(p));
+    add(card,'h3',action);
+    add(card,'p',reason);
     const line=add(card,'div','','line');
     add(line,'b','Quota '+numQuote(p.price));
-    add(line,'strong',percent(100*p.probability)+' stimato');
+    add(line,'strong','Stima '+percent(100*p.probability));
     add(card,'small',quote+' · Teorica '+numQuote(1/p.probability));
     add(card,'b',p.status+(p.score?' · Finale '+p.score.join(' – '):''),'status '+tone(p.status));
     const win=euros(Math.round(t.stake*p.price)-t.stake,true);
@@ -840,79 +483,82 @@ function selectionRow(parent,p,index,key) {
     if(key>today()) note='Anteprima di domani, esclusa dal bilancio di oggi.';
     if(!inPeriod) note='Fuori dal periodo della simulazione.';
     add(card,'p',note,'notice');
-    if(competitions[p.league]) {
-      const btn=button(out,'Apri campionato','cta',()=>{dialog.close();navigate(p.league);});
+    const match=fixtures(p.league).find(g=>g.home===p.home&&g.away===p.away&&Date.parse(g.start)===Date.parse(p.start));
+    if(match) {
+      const btn=button(out,'Dettagli della partita','cta',()=>openGame(match));
       icon(btn,'next');
     }
   });
-  b.dataset.tier=p.tier;
   b.setAttribute('aria-haspopup','dialog');
-  const line=add(b,'span','','line');
-  add(line,'b',(index+1)+' · '+title);
-  add(line,'span',stamp);
-  add(b,'small',fixture);
-  add(b,'strong',p.title);
-  add(b,'span',p.market+' · '+quote);
-  const price=add(b,'span','','line');
-  add(price,'b','Quota '+numQuote(p.price));
-  add(price,'b',percent(p.probability*100)+' stimato');
-  icon(price,'arrow');
-  if (page==='esiti'||p.status!=='In attesa'||Date.parse(p.start)<=Date.now()) add(b,'b',p.status,'status '+tone(p.status));
+  const line=add(b,'span','','pick-head');
+  add(line,'b',index+1,'rank');
+  const meta=add(line,'span');
+  add(meta,'small',title+' · '+stamp);
+  add(meta,'b',fixture);
+  icon(line,'arrow');
+  add(b,'strong',action,'pick-action');
+  const brief=reason.split(/\. (?:Può perdere|Deve vincere|Per vincere servono)/)[0];
+  add(b,'span',brief===reason?reason:brief+'.','pick-reason');
+  const numbers=add(b,'span','','pick-numbers');
+  for (const [label,value] of [['Quota',numQuote(p.price)],['Stima',percent(p.probability*100)]]) {
+    const item=add(numbers,'span');
+    add(item,'span',label);
+    add(item,'b',value);
+  }
+  const foot=add(b,'span','','pick-foot');
+  add(foot,'small',originalMarket(p)+' · '+quote);
+  if (page==='esiti'||p.status!=='In attesa'||Date.parse(p.start)<=Date.now())
+    add(foot,'b',p.status,'status '+tone(p.status));
+}
+function dayRows(offset) {
+  return trialRows(boards.daily?.[nextDay(today(),offset)],trialRules());
+}
+function defaultDay() {
+  return !dayRows(0).length&&dayRows(1).length?1:0;
 }
 function dailyHome() {
   const key=nextDay(today(),dayOffset);
   const slate=boards.daily?.[key], t=trialRules();
   const switcher=add(main,'div','','switch day-choice');
-  toggle(switcher,['Oggi · '+day(today()),'Domani · '+day(nextDay(today(),1))],dayOffset,i=>{dayOffset=i;render();});
-  const rows=trialRows(slate,t), coverage=slate?.coverage||{};
-  const total=k=>Object.values(coverage).reduce((n,c)=>n+(c?.[k]||0),0);
-  const hero=add(main,'section','','daily-hero');
-  const label=add(hero,'div','','kicker');
-  icon(label,'star');
-  add(label,'span','TOP 10  /  '+(dayOffset?'DOMANI':'OGGI'));
-  add(hero,'h2',!slate?'In aggiornamento':rows.length?rows.length+(rows.length===1?' scelta':' scelte'):'Nessuna scelta');
-  add(hero,'p',!slate?'I dati della giornata non sono ancora disponibili.':rows.length?'Prima le principali, poi le altre occasioni.':total('priced')?'Le stime e le quote non raggiungono insieme le soglie.':'Nessuna quota abbinata a una stima per ora.');
-  const pills=add(hero,'div','','thresholds');
-  add(pills,'b','Stima ≥ '+percent(t.probability*100));
-  const info=button(pills,'Criteri','trial-info',dailyInfo);
+  const labels=['Oggi','Domani'].map((label,i)=>label+' · '+day(nextDay(today(),i))+'  ('+dayRows(i).length+')');
+  toggle(switcher,labels,dayOffset,i=>{dayOffset=i;render();});
+  const rows=trialRows(slate,t);
+  const intro=add(main,'div','','top-intro');
+  add(intro,'b','Quota ≥ '+numQuote(t.extra)+' · Stima ≥ '+percent(t.probability*100));
+  const info=button(intro,'Criteri','link trial-info',dailyInfo);
   icon(info,'info');
-  const period=key>t.end?(today()>t.end?'Prova conclusa':'Fuori simulazione'):key<t.start?'Prova in arrivo':dayOffset?'Anteprima':'Prova di 30 giorni';
-  const banner=button(main,'','trial-period',()=>navigate('esiti'));
-  add(banner,'b',period);
-  add(banner,'span',trialPeriod(t));
-  icon(banner,'arrow');
-  let rank=0;
-  for (const tier of Object.keys(tierNames)) {
-    const items=rows.filter(p=>p.tier===tier);
-    const group=add(main,'section','','tier-group');
-    group.dataset.tier=tier;
-    const heading=add(group,'div','','tier-heading');
-    add(heading,'h2',tierNames[tier]);
-    add(heading,'b',String(items.length));
-    add(heading,'small',tierLabel(t,tier));
-    items.forEach(p=>selectionRow(group,p,rank++,key));
+  const note=key>t.end?(today()>t.end?'Prova conclusa · Fuori simulazione':'Fuori simulazione'):
+    key<t.start?'Prova in arrivo':dayOffset?'Anteprima · Fuori dal bilancio di oggi':compact(t.stake)+' virtuali per singola';
+  add(intro,'small',note+' · Orari di Sydney');
+  const list=add(main,'ol','','top-list');
+  rows.forEach((p,i)=>selectionRow(add(list,'li'),p,i,key));
+  if(!rows.length) add(main,'p',slate?'Nessuna singola soddisfa i criteri per ora.':'Giornata in aggiornamento.','panel empty');
+  coveragePanel(slate?.coverage);
+}
+function coveragePanel(coverage) {
+  const groups=Object.entries(coverage||{}).filter(([,c])=>c);
+  if(!groups.length) return;
+  const box=add(main,'section','','panel scan');
+  add(box,'h2','Come nasce la lista');
+  const totals=add(box,'div','','coverage-counts');
+  const sum=k=>groups.reduce((n,[,c])=>n+(c[k]||0),0);
+  for (const [k,text] of [['games','Partite'],['forecast','Con stima'],['priced','Con quota'],['eligible','Idonee']]) {
+    const col=add(totals,'div');
+    add(col,'b',groups.some(([,c])=>Number.isFinite(c[k]))?sum(k):'—');
+    add(col,'small',text);
   }
-  const group=add(main,'section','','panel scan');
-  const head=add(group,'div','','heading');
-  add(head,'h2','Partite del giorno');
-  if (!slate?.coverage) add(head,'small','Dati in attesa');
-  const strip=add(group,'div','','totals');
-  strip.hidden=!slate?.coverage;
-  for(const [k,text] of [['games','In calendario'],['forecast','Con stima'],['priced','Con quota e stima']]) {
-    const col=add(strip,'div');
-    add(col,'b',total(k));add(col,'small',text);
+  if(sum('eligible')>10) add(box,'p','Mostriamo le prime 10 su '+sum('eligible')+' partite che superano le soglie.');
+  add(box,'p','Contiamo le partite con almeno una quota abbinata a una stima. Alcuni mercati e le quote sui giocatori hanno copertura parziale.');
+  const more=add(box,'details','','trial-more coverage-details');
+  add(more,'summary','Partite e mercati valutati');
+  for(const [code,c] of groups) {
+    const detail=add(more,'div','','trial-market');
+    add(detail,'b',competitions[code]||code);
+    add(detail,'small','Gare '+c.games+' · Con stima '+c.forecast+' · Con quota '+c.priced+' · Idonee '+(c.eligible??'—'));
+    add(detail,'small',Object.entries(c.markets||{}).map(([m,n])=>m+' '+n).join(' · ')||'Nessun mercato valutato');
   }
-  for(const [code,c] of Object.entries(coverage)) {
-    const row=button(group,'','comp',()=>navigate(code));
-    const badge=add(row,'span','','crest '+code);
-    icon(badge,['nba','nbl'].includes(code)?'ball':'pitch');
-    add(row,'b',competitions[code]);
-    add(row,'small',(c?.games||0)+(c?.games===1?' gara':' gare'));
-    icon(row,'arrow');
-  }
-  const link=button(group,'Tutti i campionati','hub-link',()=>navigate('campionati'));
+  const link=button(box,'Vedi tutte le partite','hub-link',()=>navigate('partite'));
   icon(link,'next');
-  add(main,'p',(key>=t.start&&key<=t.end?compact(t.stake)+' virtuali per scelta · ':'')+'Orari di Sydney','recap');
 }
 function trialTotals(rows,t) {
   const wins=rows.filter(p=>p.status==='Presa');
@@ -938,88 +584,56 @@ function dailyBalance() {
   add(head,'b',trialPeriod(t)+' · 30 giorni');
   add(head,'p',compact(t.stake)+' virtuali per scelta. Il calcolo include solo le scelte concluse entro oggi nel periodo di prova.');
   const dates=Object.keys(boards.daily||{}).filter(d=>d>=t.start&&d<=t.end&&d<=now).sort().reverse();
-  const history=dates.flatMap(key=>trialRows(boards.daily[key],t).map((p,index)=>({p,key,index})));
-  for (const tier of Object.keys(tierNames)) {
-    const entries=history.filter(({p})=>p.tier===tier);
-    const rows=entries.map(e=>e.p);
-    const summary={...trialTotals(rows,t),...boards.trial?.balances?.[tier]};
-    const {won,lost,pending,netCents,stakedCents,returnedCents,pendingCents}=summary;
-    const card=add(main,'section','','panel trial-report');
-    card.dataset.tier=tier;
-    const heading=add(card,'div','','tier-heading');
-    add(heading,'h2',tierNames[tier]);
-    add(heading,'small',tierLabel(t,tier));
-    const numbers=add(card,'div','','trial-numbers');
-    for (const [title,value] of [['Saldo netto',euros(netCents,true)],['ROI',trialROI(summary)]]) {
-      const col=add(numbers,'div');
-      add(col,'small',title);
-      add(col,'strong',value,color(netCents));
-    }
-    const counters=add(card,'div','','trial-counts');
-    for(const [text,n] of [['Prese',won],['Perse',lost],['In attesa',pending],['Annullate',summary.void]]) {
-      const col=add(counters,'div');
-      add(col,'b',n);
-      add(col,'small',text);
-    }
-    const sums=add(card,'div','','trial-sums');
-    for (const [title,value] of [['Puntato',stakedCents],['Incassato',returnedCents],['In attesa',pendingCents]]) {
-      const col=add(sums,'div');
-      add(col,'small',title);
-      add(col,'b',euros(value));
-    }
-    if (!won&&!lost) add(card,'p','Nessun esito valido per il calcolo del ROI.','trial-empty');
-    else add(card,'p','Percentuale di successo · '+percent(100*won/(won+lost)),'trial-empty');
-    const markets=add(card,'details','','trial-more trial-markets');
-    add(markets,'summary','Per tipo di giocata');
-    if (!entries.length) add(markets,'p','Nessuna scelta disponibile.');
-    for (const market of new Set(rows.map(p=>p.market))) {
-      const stats=trialTotals(rows.filter(p=>p.market===market),t);
-      const item=add(markets,'div','','trial-market');
-      const line=add(item,'div','','heading');
-      add(line,'b',market);
-      add(line,'b',euros(stats.netCents,true),color(stats.netCents));
-      add(item,'small','Prese '+stats.won+' · Perse '+stats.lost+' · In attesa '+stats.pending+' · Annullate '+stats.void);
-      add(item,'small','Puntato '+euros(stats.stakedCents)+' · Incassato '+euros(stats.returnedCents)+' · ROI '+trialROI(stats));
-    }
-    const log=add(card,'details','','trial-more trial-history');
-    add(log,'summary','Storico delle scelte · '+entries.length);
-    if (!entries.length) add(log,'p','Nessuna scelta registrata nel periodo.');
-    let last;
-    for(const {p,key,index} of entries) {
-      if(last!==key) add(log,'h3',longDay(key));
-      selectionRow(log,p,index,key);
-      last=key;
-    }
+  const entries=dates.flatMap(key=>trialRows(boards.daily[key],t).map((p,index)=>({p,key,index})));
+  const rows=entries.map(e=>e.p);
+  const summary=boards.published&&dateKey(boards.published)===now&&boards.trial?.total
+    ? boards.trial.total : trialTotals(rows,t);
+  const {won,lost,pending,netCents,stakedCents,returnedCents,pendingCents}=summary;
+  const card=add(main,'section','','panel trial-report');
+  add(card,'h2','Top 10 · Tutti gli sport');
+  const numbers=add(card,'div','','trial-numbers');
+  for (const [title,value] of [['Saldo netto',euros(netCents,true)],['ROI',trialROI(summary)]]) {
+    const col=add(numbers,'div');
+    add(col,'small',title);
+    add(col,'strong',value,color(netCents));
+  }
+  const counters=add(card,'div','','trial-counts');
+  for(const [text,n] of [['Prese',won],['Perse',lost],['In attesa',pending],['Annullate',summary.void]]) {
+    const col=add(counters,'div');
+    add(col,'b',n);
+    add(col,'small',text);
+  }
+  const sums=add(card,'div','','trial-sums');
+  for (const [title,value] of [['Puntato',stakedCents],['Incassato',returnedCents],['In attesa',pendingCents]]) {
+    const col=add(sums,'div');
+    add(col,'small',title);
+    add(col,'b',euros(value));
+  }
+  if (!won&&!lost) add(card,'p','Nessun esito valido per il calcolo del ROI.','trial-empty');
+  else add(card,'p','Percentuale di successo · '+percent(100*won/(won+lost)),'trial-empty');
+  const markets=add(card,'details','','trial-more trial-markets');
+  add(markets,'summary','Per tipo di giocata');
+  if (!entries.length) add(markets,'p','Nessuna scelta disponibile.');
+  for (const market of new Set(rows.map(p=>p.market))) {
+    const stats=trialTotals(rows.filter(p=>p.market===market),t);
+    const item=add(markets,'div','','trial-market');
+    const line=add(item,'div','','heading');
+    add(line,'b',market);
+    add(line,'b',euros(stats.netCents,true),color(stats.netCents));
+    add(item,'small','Prese '+stats.won+' · Perse '+stats.lost+' · In attesa '+stats.pending+' · Annullate '+stats.void);
+    add(item,'small','Puntato '+euros(stats.stakedCents)+' · Incassato '+euros(stats.returnedCents)+' · ROI '+trialROI(stats));
+  }
+  const log=add(card,'details','','trial-more trial-history');
+  add(log,'summary','Storico delle scelte · '+entries.length);
+  if (!entries.length) add(log,'p','Nessuna scelta registrata nel periodo.');
+  let last;
+  for(const {p,key,index} of entries) {
+    if(last!==key) add(log,'h3',longDay(key));
+    selectionRow(log,p,index,key);
+    last=key;
   }
   add(main,'p','Il ROI è il saldo netto diviso per il puntato, in percentuale. Le scelte di domani, in attesa e annullate sono escluse.','recap');
 }
-function soccerCalendar() {
-  const future=data.games.filter(g=>!g.score);
-  const finished=data.games.filter(g=>g.score).reverse();
-  toggle(add(main,'div','','switch'),['In arrivo '+future.length,'Concluse '+finished.length],Number(past),i=>{past=!!i;render();});
-  const fixtures=past?finished:future;
-  const stats=data.test;
-  const note=add(main,'details','','panel method');
-  add(note,'summary','Modello e risultati · '+data.finals+' partite');
-  add(note,'p','Poisson · La stima di 1, X e 2 usa i gol segnati e subiti prima della giornata. Servono almeno 5 partite per squadra.');
-  if (stats.n) add(note,'p','Verifica storica · '+stats.model.correct+' su '+stats.n+' ('+percent(stats.model.accuracy*100)+'). Scegliendo l’esito più frequente, '+stats.baseline.correct+' su '+stats.n+'.');
-  add(note,'p','Le medie e le classifiche individuali sono informative. Copertura dei giocatori limitata ai leader BBC di gol e assist.');
-  if (!fixtures.length) add(main,'p',past?'Nessuna gara conclusa negli ultimi 7 giorni.':'Nessuna gara con orario confermato nei prossimi 14 giorni.','empty');
-  let key;
-  for(const g of fixtures) {
-    if (dateKey(g.start)!==key) {
-      key=dateKey(g.start);
-      add(main,'h2',capital(format(g.start,{weekday:'long',day:'numeric',month:'short'}))+' · Sydney','date');
-    }
-    const b=gameButton(main,g,'panel fixture soccer-fixture');
-    add(b,'b',g.score?g.score.join(' – '):time(g.start));
-    const line=add(b,'span');
-    add(line,'strong',matchName(g));
-    add(line,'small',g.score?'Finale':!pending(g)?'In attesa del risultato':g.prices.length?'Pronostico e quote':g.model?'Pronostico':'In attesa dei dati');
-    icon(b,'arrow');
-  }
-}
-
 function footballDetails(out,g) {
   const box=add(out,'div','','football-detail');
   const names=[g.home,g.away];
@@ -1090,11 +704,16 @@ function footballDetails(out,g) {
   }
   if (other===1) {
     const prices=g.prices||[];
-    for (const market of ['1X2','Totale']) {
+    const markets=[
+      ['1X2','Esito finale · 1X2','1 casa · X pareggio · 2 trasferta'],
+      ['Totale','Totale gol','Gol nei 90 minuti e recupero.'],
+      ['Entrambe segnano','Entrambe segnano','Sì se segnano tutte e due, no se almeno una resta a zero.']
+    ];
+    for (const [market,title,description] of markets) {
       const lines=prices.filter(p=>p.market===market && p.text);
       if (!lines.length) continue;
-      const section=panel(market==='1X2'?'Esito finale · 1X2':'Totale gol');
-      add(section,'p',market==='1X2'?'1 casa · X pareggio · 2 trasferta':'Totale gol nei 90 minuti e recupero.');
+      const section=panel(title);
+      add(section,'p',description);
       for (const p of lines) {
         const line=add(section,'div','','ft-offer');
         add(line,'b',p.book);
@@ -1142,68 +761,7 @@ function footballDetails(out,g) {
     ['Gol fatti a gara','scored'],['Gol subiti a gara','allowed']
   ]);
   if (g.updated) add(distribution,'small','Aggiornamento · '+when(g.updated));
-  if (!g.picks?.[g.ticketIndex]) {
-    add(box,'p','Stima informativa. Solo le partite che superano il filtro Top 10 entrano nella simulazione.','notice');
-  }
-}
 
-function nbaTest() {
-  const t=data.test;
-  if (!t?.n) return;
-  const box=add(main,'section','','panel nba-test');
-  add(box,'h2','Come va il modello NBA');
-  add(box,'p','Verifica storica · stagione '+data.season+'–'+String(data.season+1).slice(-2));
-  add(box,'strong',percent(100*t.model.accuracy),'chip');
-  add(box,'b',t.model.correct+' vincenti su '+t.n+' partite');
-  add(box,'p','Scegliendo sempre la squadra di casa avremmo preso il '+percent(100*t.home.accuracy)+'.');
-  const more=add(box,'details');
-  add(more,'summary','Come leggere questi numeri');
-  add(more,'p','Per ogni partita usiamo solo i risultati dei giorni precedenti negli Stati Uniti. Escludiamo '+t.skipped+' gare con meno di 5 precedenti per squadra.');
-  add(more,'p','Errore medio sul totale '+t.model.mae_total.toFixed(1).replace('.',',')+' punti. Scarto medio di calibrazione '+percent(100*t.model.ece)+'. Le probabilità sono indicative.');
-  add(more,'p','Il test storico non entra nel saldo delle schedine. Le assenze sono informative e non modificano le stime.');
-}
-function nbaDetails(out,g) {
-  if (other===2) return nbaStats(out,g);
-  const pred=g.prediction;
-  if (!other && chosen(g)) {
-    const pick=chosen(g);
-    ticket(out,g,pick);
-    const quoted=Number(pick.quote.replace(',','.'));
-    const fair=Number(pred.fair.replace(',','.'));
-    const note=quoted<fair?' La quota offerta è più bassa della stima.':'';
-    add(out,'p','Quota teorica '+pred.fair+'.'+note+' La simulazione segue la squadra più probabile.','notice');
-  }
-  else if (!other && pred) {
-    const box=add(out,'section','','panel nba-test');
-    add(box,'small','Vincente del modello');
-    add(box,'h3',pred.team+' · '+percent(pred.chance));
-    add(box,'p','Punteggio atteso '+pred.score+' · Quota teorica '+pred.fair);
-    [g.home,g.away].forEach((team,i)=>{
-      const row=add(box,'div','','line');
-      add(row,'b',team);
-      add(row,'strong',g.teams[i].last5+' su 5');
-    });
-    add(box,'small','Vittorie nelle ultime cinque partite. Il modello considera anche avversari, attacco, difesa e fattore campo.');
-    add(out,'p',g.preview?'Stima provvisoria. La schedina richiede una quota verificata nelle 24 ore prima della gara.':'Previsione senza schedina. Nessun importo simulato.','notice');
-  } else if (other && pred) {
-    const box=add(out,'section','','panel nba-test');
-    add(box,'h3','Chi vince?');
-    add(box,'p','Punteggio atteso '+pred.score+' · Totale '+g.expected.reduce((a,b)=>a+Math.round(b*10)/10,0).toLocaleString('it-IT',{maximumFractionDigits:1}));
-    [g.home,g.away].forEach((team,i)=>{
-      const pct=pred.team===team?pred.chance:100-pred.chance;
-      const stats=g.teams[i];
-      const row=add(box,'div','','line');
-      add(row,'b',team);
-      add(row,'strong',percent(pct));
-      add(box,'p','Quota teorica '+(100/pct).toFixed(2).replace('.',',')+' · '+stats.wins+' vittorie su '+stats.n+' · '+stats.last5+' nelle ultime 5');
-      add(box,'small',stats.scored.toFixed(1).replace('.',',')+' segnati · '+stats.allowed.toFixed(1).replace('.',',')+' subiti per gara');
-    });
-    add(box,'p','Stime da attacco, difesa, avversari e fattore campo. Le segnalazioni sulle assenze restano separate.');
-    add(out,'p',g.prices.length?'Quote rilevate prima della gara':'Nessuna quota verificata per questa partita.','recap');
-    for (const market of ['Vincente','Totale','Handicap']) prices(out,g,market);
-  } else add(out,'p',g.score?'Nessun pronostico registrato prima di questa gara.':deadline(g),'notice');
-  if (pred) add(out,'p','Stima del '+when(pred.at)+' a Sydney · '+(g.preview?'Provvisoria':pred.status),'recap');
-  add(out,'p',g.home+' – '+g.away+' · '+when(g.start)+' a Sydney · Simulazione senza denaro','recap');
 }
 
 load().catch(()=>{
